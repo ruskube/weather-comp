@@ -1,0 +1,347 @@
+stages:
+  - validate
+  - trigger-build
+  - monitor-tekton
+
+variables:
+  TEKTON_WEBHOOK_URL: "http://tekton-webhook.apps.k8s.lab.local"
+  KUBERNETES_NAMESPACE: "image-builds"
+  IMAGE_TAG: "${CI_COMMIT_SHORT_SHA}"
+  REGISTRY: "quay.io/rkrivski"                         # update to your registry
+  BACKEND_IMAGE:  "${REGISTRY}/weather-comp-backend"
+  FRONTEND_IMAGE: "${REGISTRY}/weather-comp-frontend"
+  MAX_WAIT_TIME: "1800"                                 # 30 min max per image
+
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+      when: always
+    - if: '$CI_PIPELINE_SOURCE == "api"'
+      when: always
+    - if: '$CI_COMMIT_BRANCH == "master" && $CI_PIPELINE_SOURCE == "push"'
+      changes:
+        - backend/Dockerfile
+        - backend/**/*
+        - frontend/Dockerfile
+        - frontend/**/*
+      when: always
+    - when: never
+
+# ════════════════════════════════════════════════════════
+# VALIDATE
+# ════════════════════════════════════════════════════════
+
+validate:
+  stage: validate
+  image: alpine:latest
+  only:
+    - master
+  script:
+    - echo "Validating project structure..."
+    - test -f backend/Dockerfile  || (echo "❌ backend/Dockerfile not found"  && exit 1)
+    - test -f frontend/Dockerfile || (echo "❌ frontend/Dockerfile not found" && exit 1)
+    - test -f backend/main.py     || (echo "❌ backend/main.py not found"     && exit 1)
+    - test -f frontend/index.html || (echo "❌ frontend/index.html not found" && exit 1)
+    - echo "✅ Validation passed"
+
+# ════════════════════════════════════════════════════════
+# TRIGGER — one job per image, run in parallel
+# ════════════════════════════════════════════════════════
+
+.trigger_tekton:
+  stage: trigger-build
+  image: curlimages/curl:latest
+  only:
+    - master
+  script:
+    - |
+      cat > webhook_payload.json << EOF
+      {
+        "object_kind": "push",
+        "event_name": "push",
+        "before": "$CI_COMMIT_BEFORE_SHA",
+        "after": "$CI_COMMIT_SHA",
+        "ref": "refs/heads/$CI_COMMIT_REF_NAME",
+        "checkout_sha": "$CI_COMMIT_SHA",
+        "image_name": "${FULL_IMAGE}",
+        "context": "${CONTEXT_DIR}",
+        "project": {
+          "id": $CI_PROJECT_ID,
+          "name": "$CI_PROJECT_NAME",
+          "git_http_url": "https://gitlab.apps.rusnxiao.com/homelab/weather-comp.git",
+          "default_branch": "$CI_DEFAULT_BRANCH",
+          "path_with_namespace": "$CI_PROJECT_PATH"
+        },
+        "commits": [
+          {
+            "id": "$CI_COMMIT_SHA",
+            "message": "$CI_COMMIT_MESSAGE",
+            "timestamp": "$CI_COMMIT_TIMESTAMP",
+            "author": {
+              "name": "$CI_COMMIT_AUTHOR",
+              "email": "$GITLAB_USER_EMAIL"
+            }
+          }
+        ],
+        "gitlab_ci": {
+          "pipeline_id": "$CI_PIPELINE_ID",
+          "job_id": "$CI_JOB_ID",
+          "job_url": "$CI_JOB_URL"
+        }
+      }
+      EOF
+    - |
+      RESPONSE=$(curl -k -s -w "\n%{http_code}" -X POST \
+        -H "Content-Type: application/json" \
+        -H "X-Gitlab-Event: Push Hook" \
+        -H "X-Gitlab-Token: $TEKTON_WEBHOOK_SECRET" \
+        -d @webhook_payload.json \
+        "$TEKTON_WEBHOOK_URL")
+
+      HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+      RESPONSE_BODY=$(echo "$RESPONSE" | head -n-1)
+
+      echo "HTTP_CODE=${HTTP_CODE}"       > tekton_trigger_response.txt
+      echo "RESPONSE_BODY=${RESPONSE_BODY}" >> tekton_trigger_response.txt
+      echo "TIMESTAMP=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> tekton_trigger_response.txt
+      echo "IMAGE=${FULL_IMAGE}"          >> tekton_trigger_response.txt
+
+      if [ "$HTTP_CODE" -ge 200 ] && [ "$HTTP_CODE" -lt 300 ]; then
+        echo "✅ Tekton triggered for ${FULL_IMAGE} (HTTP $HTTP_CODE)"
+      else
+        echo "❌ Failed to trigger Tekton for ${FULL_IMAGE} (HTTP $HTTP_CODE)"
+        echo "📋 Response: ${RESPONSE_BODY}"
+        exit 1
+      fi
+  artifacts:
+    when: always
+    paths:
+      - webhook_payload.json
+      - tekton_trigger_response.txt
+    expire_in: 1 hour
+
+trigger-backend:
+  extends: .trigger_tekton
+  variables:
+    FULL_IMAGE:  "${BACKEND_IMAGE}:${IMAGE_TAG}"
+    CONTEXT_DIR: "backend"
+  rules:
+    - changes:
+        - backend/**/*
+    - if: '$CI_COMMIT_BRANCH == "master"'
+  artifacts:
+    when: always
+    paths:
+      - webhook_payload.json
+      - tekton_trigger_response.txt
+    expire_in: 1 hour
+    name: "trigger-backend-${CI_COMMIT_SHORT_SHA}"
+
+trigger-frontend:
+  extends: .trigger_tekton
+  variables:
+    FULL_IMAGE:  "${FRONTEND_IMAGE}:${IMAGE_TAG}"
+    CONTEXT_DIR: "frontend"
+  rules:
+    - changes:
+        - frontend/**/*
+    - if: '$CI_COMMIT_BRANCH == "master"'
+  artifacts:
+    when: always
+    paths:
+      - webhook_payload.json
+      - tekton_trigger_response.txt
+    expire_in: 1 hour
+    name: "trigger-frontend-${CI_COMMIT_SHORT_SHA}"
+
+# ════════════════════════════════════════════════════════
+# MONITOR — one job per image, waits for PipelineRun
+# ════════════════════════════════════════════════════════
+
+.monitor_tekton:
+  stage: monitor-tekton
+  image: cgr.dev/chainguard/kubectl:latest-dev
+  only:
+    - master
+  timeout: 35m
+  before_script:
+    - |
+      if [ -n "$KUBECONFIG_DATA" ]; then
+        echo "Setting up kubectl from KUBECONFIG_DATA..."
+        echo "$KUBECONFIG_DATA" | base64 -d > /tmp/kubeconfig
+        export KUBECONFIG=/tmp/kubeconfig
+      fi
+    - kubectl auth can-i get pipelineruns -n ${KUBERNETES_NAMESPACE}
+    - |
+      if [ -f tekton_trigger_response.txt ]; then
+        source tekton_trigger_response.txt
+        echo "📋 Trigger details — HTTP: ${HTTP_CODE}  Image: ${IMAGE}  Time: ${TIMESTAMP}"
+      fi
+  script:
+    - |
+      echo "🔍 Monitoring Tekton build for: ${FULL_IMAGE}"
+
+      get_latest_pipelinerun() {
+        kubectl get pipelinerun -n ${KUBERNETES_NAMESPACE} \
+          --sort-by=.metadata.creationTimestamp \
+          -o jsonpath='{.items[-1:].metadata.name}' 2>/dev/null || echo ""
+      }
+
+      get_pipelinerun_status() {
+        kubectl get pipelinerun $1 -n ${KUBERNETES_NAMESPACE} \
+          -o jsonpath='{.status.conditions[?(@.type=="Succeeded")].status}' 2>/dev/null || echo ""
+      }
+
+      get_pipelinerun_reason() {
+        kubectl get pipelinerun $1 -n ${KUBERNETES_NAMESPACE} \
+          -o jsonpath='{.status.conditions[?(@.type=="Succeeded")].reason}' 2>/dev/null || echo ""
+      }
+
+      show_task_progress() {
+        echo "📊 Task Progress:"
+        kubectl get pipelinerun $1 -n ${KUBERNETES_NAMESPACE} \
+          -o jsonpath='{range .status.taskRuns[*]}{.pipelineTaskName}{": "}{.status.conditions[0].reason}{" ("}{.status.conditions[0].status}{")"}{"\n"}{end}' 2>/dev/null | \
+          while IFS= read -r line; do
+            case "$line" in
+              *Succeeded*) echo "  ✅ $line" ;;
+              *Failed*)    echo "  ❌ $line" ;;
+              *Running*)   echo "  🔄 $line" ;;
+              *)           echo "  ⏳ $line" ;;
+            esac
+          done || echo "  📋 Task status not yet available"
+      }
+
+      # Wait for PipelineRun to appear — match by image param so backend and
+      # frontend monitor jobs don't accidentally claim each other's PipelineRun
+      # when both triggers fire in parallel.
+      echo "⏳ Waiting for PipelineRun for image: ${FULL_IMAGE}..."
+      WAIT_COUNT=0
+      MAX_INITIAL_WAIT=120
+
+      while [ $WAIT_COUNT -lt $MAX_INITIAL_WAIT ]; do
+        PIPELINE_RUN=$(kubectl get pipelinerun -n ${KUBERNETES_NAMESPACE} \
+          --sort-by=.metadata.creationTimestamp \
+          -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.spec.params[?(@.name=="image")].value}{"\n"}{end}' \
+          2>/dev/null | grep "${FULL_IMAGE}" | tail -1 | awk '{print $1}')
+        [ -n "$PIPELINE_RUN" ] && echo "✅ Found PipelineRun: $PIPELINE_RUN" && break
+        echo "⏳ Waiting... (${WAIT_COUNT}s)"
+        sleep 10
+        WAIT_COUNT=$((WAIT_COUNT + 10))
+      done
+
+      if [ -z "$PIPELINE_RUN" ]; then
+        echo "❌ No PipelineRun found for ${FULL_IMAGE} after ${MAX_INITIAL_WAIT}s"
+        kubectl get pipelinerun -n ${KUBERNETES_NAMESPACE} --sort-by=.metadata.creationTimestamp || true
+        exit 1
+      fi
+
+      echo "$PIPELINE_RUN" > pipeline_run_name.txt
+
+      echo "================================"
+      echo "📊 MONITORING: $PIPELINE_RUN"
+      echo "🏗️  Image: ${FULL_IMAGE}"
+      echo "⏰ Started: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      echo "================================"
+
+      TOTAL_WAIT=0
+      LAST_STATUS=""
+      LAST_REASON=""
+
+      while [ $TOTAL_WAIT -lt $MAX_WAIT_TIME ]; do
+        STATUS=$(get_pipelinerun_status "$PIPELINE_RUN")
+        REASON=$(get_pipelinerun_reason "$PIPELINE_RUN")
+
+        if [ "$STATUS" != "$LAST_STATUS" ] || [ "$REASON" != "$LAST_REASON" ]; then
+          echo ""
+          echo "⏰ $(date -u +%H:%M:%S) — Status: $STATUS  Reason: $REASON  (${TOTAL_WAIT}s elapsed)"
+          show_task_progress "$PIPELINE_RUN"
+          LAST_STATUS="$STATUS"
+          LAST_REASON="$REASON"
+        fi
+
+        case "$STATUS" in
+          "True")
+            echo ""
+            echo "================================"
+            echo "🎉 BUILD SUCCEEDED: ${FULL_IMAGE}"
+            echo "================================"
+            echo "📋 Pipeline Results:"
+            kubectl get pipelinerun $PIPELINE_RUN -n ${KUBERNETES_NAMESPACE} \
+              -o jsonpath='{range .status.results[*]}{.name}{": "}{.value}{"\n"}{end}' 2>/dev/null || true
+            show_task_progress "$PIPELINE_RUN"
+            echo "SUCCESS"  > pipeline_status.txt
+            date -u +%Y-%m-%dT%H:%M:%SZ > completion_time.txt
+            exit 0
+            ;;
+          "False")
+            echo ""
+            echo "================================"
+            echo "❌ BUILD FAILED: ${FULL_IMAGE}"
+            echo "================================"
+            show_task_progress "$PIPELINE_RUN"
+            echo ""
+            echo "🔍 Failure Details:"
+            kubectl describe pipelinerun $PIPELINE_RUN -n ${KUBERNETES_NAMESPACE} | tail -20
+            echo ""
+            echo "📋 Recent Events:"
+            kubectl get events -n ${KUBERNETES_NAMESPACE} --sort-by=.lastTimestamp | tail -10
+            echo "FAILED"   > pipeline_status.txt
+            date -u +%Y-%m-%dT%H:%M:%SZ > completion_time.txt
+            exit 1
+            ;;
+          *)
+            if [ $((TOTAL_WAIT % 60)) -eq 0 ] && [ $TOTAL_WAIT -gt 0 ]; then
+              echo "⏳ Still running... (${TOTAL_WAIT}s elapsed)"
+              show_task_progress "$PIPELINE_RUN"
+            fi
+            ;;
+        esac
+
+        sleep 30
+        TOTAL_WAIT=$((TOTAL_WAIT + 30))
+      done
+
+      echo "⏰ TIMEOUT after ${MAX_WAIT_TIME}s — $PIPELINE_RUN may still be running"
+      show_task_progress "$PIPELINE_RUN"
+      echo "TIMEOUT" > pipeline_status.txt
+      date -u +%Y-%m-%dT%H:%M:%SZ > completion_time.txt
+      exit 1
+  artifacts:
+    when: always
+    paths:
+      - pipeline_run_name.txt
+      - pipeline_status.txt
+      - completion_time.txt
+      - tekton_trigger_response.txt
+    expire_in: 1 day
+  allow_failure: false
+
+monitor-backend:
+  extends: .monitor_tekton
+  needs: ["trigger-backend"]
+  variables:
+    FULL_IMAGE: "${BACKEND_IMAGE}:${IMAGE_TAG}"
+  artifacts:
+    when: always
+    name: "monitor-backend-${CI_COMMIT_SHORT_SHA}"
+    paths:
+      - pipeline_run_name.txt
+      - pipeline_status.txt
+      - completion_time.txt
+      - tekton_trigger_response.txt
+    expire_in: 1 day
+
+monitor-frontend:
+  extends: .monitor_tekton
+  needs: ["trigger-frontend"]
+  variables:
+    FULL_IMAGE: "${FRONTEND_IMAGE}:${IMAGE_TAG}"
+  artifacts:
+    when: always
+    name: "monitor-frontend-${CI_COMMIT_SHORT_SHA}"
+    paths:
+      - pipeline_run_name.txt
+      - pipeline_status.txt
+      - completion_time.txt
+      - tekton_trigger_response.txt
+    expire_in: 1 day
