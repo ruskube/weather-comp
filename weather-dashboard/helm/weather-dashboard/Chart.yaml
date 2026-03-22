@@ -1,0 +1,17 @@
+apiVersion: v2
+name: weather-dashboard
+description: |
+  A multi-location weather comparison dashboard.
+  Frontend served via nginx; backend polls Open-Meteo every 15 minutes
+  and caches data in-process. No external database required.
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+
+keywords:
+  - weather
+  - dashboard
+  - monitoring
+
+maintainers:
+  - name: platform-team

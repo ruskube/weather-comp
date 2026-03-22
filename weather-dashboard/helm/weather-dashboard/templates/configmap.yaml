@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "weather-dashboard.backend.fullname" . }}-config
+  labels:
+    {{- include "weather-dashboard.labels" . | nindent 4 }}
+data:
+  REFRESH_INTERVAL_MINUTES: {{ .Values.backend.refreshIntervalMinutes | quote }}
+  LOCATIONS_JSON: {{ .Values.backend.locations | toJson | quote }}

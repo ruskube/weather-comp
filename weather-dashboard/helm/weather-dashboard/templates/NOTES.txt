@@ -1,0 +1,36 @@
+╔══════════════════════════════════════════════════════════╗
+║            ATMOS Weather Dashboard Deployed              ║
+╚══════════════════════════════════════════════════════════╝
+
+Release:   {{ .Release.Name }}
+Namespace: {{ .Release.Namespace }}
+Version:   {{ .Chart.AppVersion }}
+
+── Access ─────────────────────────────────────────────────
+{{- if .Values.ingress.enabled }}
+{{- range .Values.ingress.hosts }}
+  URL: http{{ if $.Values.ingress.tls }}s{{ end }}://{{ .host }}
+{{- end }}
+{{- else }}
+  Port-forward the frontend to access locally:
+  kubectl port-forward svc/{{ include "weather-dashboard.frontend.fullname" . }} 8080:80 -n {{ .Release.Namespace }}
+  Then open: http://localhost:8080
+{{- end }}
+
+── Backend API ────────────────────────────────────────────
+  kubectl port-forward svc/{{ include "weather-dashboard.backend.fullname" . }} 8000:8000 -n {{ .Release.Namespace }}
+  GET http://localhost:8000/api/weather        — current data
+  POST http://localhost:8000/api/weather/refresh — force refresh
+
+── Configuration ──────────────────────────────────────────
+  Refresh interval : {{ .Values.backend.refreshIntervalMinutes }} minutes
+  Backend replicas : {{ .Values.replicaCount.backend }}
+  Frontend replicas: {{ .Values.replicaCount.frontend }}
+  HPA enabled      : {{ .Values.autoscaling.enabled }}
+  PDB enabled      : {{ .Values.podDisruptionBudget.enabled }}
+
+── Upgrade ────────────────────────────────────────────────
+  helm upgrade {{ .Release.Name }} ./helm/weather-dashboard -n {{ .Release.Namespace }}
+
+── Uninstall ──────────────────────────────────────────────
+  helm uninstall {{ .Release.Name }} -n {{ .Release.Namespace }}

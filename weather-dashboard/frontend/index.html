@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ATMOS — Weather Comparison</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg:       #090c10;
+      --surface:  #0e1318;
+      --panel:    #131920;
+      --border:   rgba(255,255,255,0.06);
+      --accent:   #4af0c4;
+      --accent2:  #f06060;
+      --accent3:  #f0c44a;
+      --text:     #e8edf2;
+      --muted:    #5a6a7a;
+      --mono:     'DM Mono', monospace;
+      --display:  'Bebas Neue', sans-serif;
+      --body:     'DM Sans', sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--body);
+      font-weight: 300;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── noise overlay ── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+      background-size: 200px;
+      pointer-events: none;
+    }
+
+    /* ── animated gradient orb ── */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(80px);
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.18;
+      animation: drift 18s ease-in-out infinite alternate;
+    }
+    .orb-1 { width: 600px; height: 600px; background: #1a6e5a; top: -200px; left: -200px; }
+    .orb-2 { width: 400px; height: 400px; background: #3a1a5e; bottom: -100px; right: -100px; animation-delay: -9s; }
+    @keyframes drift { from { transform: translate(0,0) scale(1); } to { transform: translate(40px, 30px) scale(1.1); } }
+
+    /* ── layout ── */
+    .wrapper { position: relative; z-index: 1; max-width: 1400px; margin: 0 auto; padding: 0 32px 64px; }
+
+    /* ── header ── */
+    header {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      padding: 36px 0 28px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 36px;
+    }
+    .logo {
+      font-family: var(--display);
+      font-size: 3.5rem;
+      letter-spacing: 0.1em;
+      color: var(--accent);
+      line-height: 1;
+    }
+    .logo span { color: var(--text); opacity: 0.4; }
+    .tagline {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .header-right { text-align: right; }
+    #last-updated {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .refresh-btn {
+      background: none;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      padding: 6px 14px;
+      cursor: pointer;
+      border-radius: 2px;
+      transition: background 0.2s, color 0.2s;
+    }
+    .refresh-btn:hover { background: var(--accent); color: var(--bg); }
+    .refresh-btn.loading { opacity: 0.5; pointer-events: none; }
+
+    /* ── section titles ── */
+    .section-header {
+      display: flex; align-items: center; gap: 16px;
+      margin-bottom: 20px;
+    }
+    .section-title {
+      font-family: var(--display);
+      font-size: 1.4rem;
+      letter-spacing: 0.12em;
+      color: var(--text);
+    }
+    .section-pill {
+      font-family: var(--mono);
+      font-size: 0.62rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      padding: 3px 10px;
+      border-radius: 100px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    /* ── temperature cards row ── */
+    #cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 14px;
+      margin-bottom: 48px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 20px 18px 16px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.25s, transform 0.2s;
+      animation: fadeUp 0.4s ease both;
+    }
+    .card:hover { border-color: rgba(74,240,196,0.25); transform: translateY(-2px); }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+    .card-accent-bar {
+      position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    }
+    .card-city {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .card-temp {
+      font-family: var(--display);
+      font-size: 3.2rem;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+    .card-unit { font-size: 1.4rem; opacity: 0.5; }
+    .card-feels {
+      font-family: var(--mono);
+      font-size: 0.62rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .card-condition {
+      font-size: 0.75rem;
+      font-weight: 400;
+      padding: 3px 8px;
+      background: rgba(255,255,255,0.04);
+      border-radius: 3px;
+      display: inline-block;
+    }
+    .card-icon { font-size: 1.4rem; margin-bottom: 6px; }
+
+    /* ── chart section ── */
+    .chart-container {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 28px 28px 24px;
+      margin-bottom: 48px;
+    }
+    #tempChart { width: 100% !important; height: 340px !important; }
+
+    /* ── comparison table ── */
+    .table-wrap {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+    }
+    thead tr {
+      background: rgba(255,255,255,0.03);
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      padding: 14px 20px;
+      text-align: left;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      font-size: 0.62rem;
+      color: var(--muted);
+      font-weight: 400;
+      white-space: nowrap;
+    }
+    td {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255,255,255,0.02); }
+    .td-city {
+      font-family: var(--body);
+      font-weight: 500;
+      font-size: 0.85rem;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .city-dot {
+      width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+    }
+    .val-high { color: var(--accent3); }
+    .val-low  { color: #7eb8f0; }
+    .val-num  { color: var(--text); }
+
+    /* ── bar indicators in table ── */
+    .bar-cell { display: flex; align-items: center; gap: 10px; }
+    .mini-bar-bg { flex: 1; height: 3px; background: rgba(255,255,255,0.07); border-radius: 2px; max-width: 80px; }
+    .mini-bar    { height: 100%; border-radius: 2px; transition: width 0.6s ease; }
+
+    /* ── empty / error state ── */
+    .state-box {
+      text-align: center; padding: 60px 20px;
+      font-family: var(--mono); font-size: 0.8rem; color: var(--muted);
+    }
+    .state-box .big { font-family: var(--display); font-size: 2.5rem; color: var(--text); margin-bottom: 12px; }
+
+    /* ── skeleton loader ── */
+    .skeleton {
+      background: linear-gradient(90deg, var(--panel) 25%, rgba(255,255,255,0.04) 50%, var(--panel) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+      border-radius: 4px;
+    }
+    @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+  </style>
+</head>
+<body>
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+
+  <div class="wrapper">
+    <header>
+      <div>
+        <div class="logo">ATM<span>O</span>S</div>
+        <div class="tagline">Global Weather Intelligence</div>
+      </div>
+      <div class="header-right">
+        <div id="last-updated">Fetching data…</div>
+        <button class="refresh-btn" id="refresh-btn" onclick="loadWeather()">↻ Refresh</button>
+      </div>
+    </header>
+
+    <!-- CARDS -->
+    <div class="section-header">
+      <div class="section-title">CURRENT CONDITIONS</div>
+      <div class="section-pill">Live · 6 Locations</div>
+    </div>
+    <div id="cards-grid">
+      <!-- skeleton -->
+      ${Array(6).fill('<div class="card"><div class="skeleton" style="height:12px;width:60%;margin-bottom:14px"></div><div class="skeleton" style="height:48px;width:80%;margin-bottom:8px"></div><div class="skeleton" style="height:10px;width:50%"></div></div>').join('')}
+    </div>
+
+    <!-- CHART -->
+    <div class="section-header">
+      <div class="section-title">TEMPERATURE COMPARISON</div>
+      <div class="section-pill">°C · Today's Range</div>
+    </div>
+    <div class="chart-container">
+      <canvas id="tempChart"></canvas>
+    </div>
+
+    <!-- TABLE -->
+    <div class="section-header">
+      <div class="section-title">CONDITIONS AT A GLANCE</div>
+      <div class="section-pill">Humidity · Precipitation · Wind</div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Location</th>
+            <th>Temp (°C)</th>
+            <th>Feels Like</th>
+            <th>Condition</th>
+            <th>Humidity</th>
+            <th>Precipitation</th>
+            <th>Wind Speed</th>
+          </tr>
+        </thead>
+        <tbody id="table-body">
+          <tr><td colspan="7" class="state-box">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = window.WEATHER_API_URL || '/api';
+    const PALETTE  = ['#4af0c4','#f0c44a','#f06060','#7eb8f0','#c47af0','#f0a04a'];
+    let chartInst  = null;
+
+    function wmoIcon(code) {
+      if (code === 0)            return '☀️';
+      if (code <= 2)             return '🌤️';
+      if (code === 3)            return '☁️';
+      if (code <= 48)            return '🌫️';
+      if (code <= 67)            return '🌧️';
+      if (code <= 77)            return '🌨️';
+      if (code <= 82)            return '🌦️';
+      return '⛈️';
+    }
+
+    function fmt(val, unit='', decimals=1) {
+      if (val === null || val === undefined) return '—';
+      return `${parseFloat(val).toFixed(decimals)}${unit}`;
+    }
+
+    function buildCards(locs) {
+      const grid = document.getElementById('cards-grid');
+      grid.innerHTML = '';
+      locs.forEach((loc, i) => {
+        const color = PALETTE[i % PALETTE.length];
+        const card  = document.createElement('div');
+        card.className = 'card';
+        card.style.animationDelay = `${i * 60}ms`;
+        card.innerHTML = `
+          <div class="card-accent-bar" style="background:${color}"></div>
+          <div class="card-city">${loc.name}</div>
+          <div class="card-icon">${wmoIcon(loc.weather_code || 0)}</div>
+          <div class="card-temp" style="color:${color}">
+            ${loc.temperature !== null ? Math.round(loc.temperature) : '—'}<span class="card-unit">°</span>
+          </div>
+          <div class="card-feels">Feels like ${fmt(loc.feels_like, '°C')}</div>
+          <div class="card-condition">${loc.condition || '—'}</div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function buildChart(locs) {
+      const ctx = document.getElementById('tempChart').getContext('2d');
+      if (chartInst) chartInst.destroy();
+
+      // Use current temp as single-point bar chart
+      const labels  = locs.map(l => l.name);
+      const data    = locs.map(l => l.temperature);
+      const colors  = locs.map((_, i) => PALETTE[i % PALETTE.length]);
+
+      chartInst = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Temperature (°C)',
+            data,
+            backgroundColor: colors.map(c => c + '33'),
+            borderColor: colors,
+            borderWidth: 2,
+            borderRadius: 4,
+            borderSkipped: false,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#0e1318',
+              borderColor: 'rgba(255,255,255,0.1)',
+              borderWidth: 1,
+              titleColor: '#5a6a7a',
+              bodyColor: '#e8edf2',
+              titleFont: { family: "'DM Mono', monospace", size: 11 },
+              bodyFont: { family: "'DM Mono', monospace", size: 12 },
+              callbacks: {
+                label: ctx => ` ${ctx.parsed.y.toFixed(1)} °C`
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: 'rgba(255,255,255,0.04)', drawBorder: false },
+              ticks: { color: '#5a6a7a', font: { family: "'DM Mono', monospace", size: 11 } },
+              border: { color: 'rgba(255,255,255,0.06)' }
+            },
+            y: {
+              grid: { color: 'rgba(255,255,255,0.04)', drawBorder: false },
+              ticks: {
+                color: '#5a6a7a',
+                font: { family: "'DM Mono', monospace", size: 11 },
+                callback: v => v + '°C'
+              },
+              border: { color: 'rgba(255,255,255,0.06)' }
+            }
+          }
+        }
+      });
+    }
+
+    function buildTable(locs) {
+      const tbody = document.getElementById('table-body');
+      if (!locs.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="state-box"><div class="big">No Data</div>Check API connection</td></tr>';
+        return;
+      }
+
+      const maxHum  = Math.max(...locs.map(l => l.humidity || 0));
+      const maxWind = Math.max(...locs.map(l => l.wind_speed || 0));
+      const maxPrec = Math.max(...locs.map(l => l.precipitation || 0));
+      const maxTemp = Math.max(...locs.map(l => l.temperature || -999));
+      const minTemp = Math.min(...locs.map(l => l.temperature ?? 999));
+
+      tbody.innerHTML = locs.map((loc, i) => {
+        const color  = PALETTE[i % PALETTE.length];
+        const isHot  = loc.temperature === maxTemp;
+        const isCold = loc.temperature === minTemp && minTemp !== maxTemp;
+        const humPct  = maxHum  ? ((loc.humidity || 0) / maxHum * 100).toFixed(0) : 0;
+        const windPct = maxWind ? ((loc.wind_speed || 0) / maxWind * 100).toFixed(0) : 0;
+        const precPct = maxPrec ? ((loc.precipitation || 0) / maxPrec * 100).toFixed(0) : 0;
+
+        return `<tr>
+          <td><div class="td-city">
+            <div class="city-dot" style="background:${color}"></div>
+            ${loc.name}
+          </div></td>
+          <td class="${isHot ? 'val-high' : isCold ? 'val-low' : 'val-num'}">${fmt(loc.temperature, '°C')}</td>
+          <td class="val-num">${fmt(loc.feels_like, '°C')}</td>
+          <td>${wmoIcon(loc.weather_code || 0)} ${loc.condition || '—'}</td>
+          <td>
+            <div class="bar-cell">
+              <span class="val-num">${fmt(loc.humidity, '%', 0)}</span>
+              <div class="mini-bar-bg"><div class="mini-bar" style="width:${humPct}%;background:#7eb8f0"></div></div>
+            </div>
+          </td>
+          <td>
+            <div class="bar-cell">
+              <span class="val-num">${fmt(loc.precipitation, 'mm')}</span>
+              <div class="mini-bar-bg"><div class="mini-bar" style="width:${precPct}%;background:#4af0c4"></div></div>
+            </div>
+          </td>
+          <td>
+            <div class="bar-cell">
+              <span class="val-num">${fmt(loc.wind_speed, ' km/h', 1)}</span>
+              <div class="mini-bar-bg"><div class="mini-bar" style="width:${windPct}%;background:#f0c44a"></div></div>
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    async function loadWeather() {
+      const btn = document.getElementById('refresh-btn');
+      btn.classList.add('loading');
+      btn.textContent = '↻ Loading…';
+
+      try {
+        const res  = await fetch(`${API_BASE}/weather`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const locs = data.locations || [];
+
+        buildCards(locs);
+        buildChart(locs);
+        buildTable(locs);
+
+        const ts = data.last_updated ? new Date(data.last_updated).toLocaleTimeString() : '—';
+        document.getElementById('last-updated').textContent = `Updated ${ts}`;
+      } catch (err) {
+        console.error('Weather fetch failed:', err);
+        document.getElementById('cards-grid').innerHTML =
+          '<div class="state-box" style="grid-column:1/-1"><div class="big">⚡</div>Unable to reach API — check backend connection</div>';
+      } finally {
+        btn.classList.remove('loading');
+        btn.textContent = '↻ Refresh';
+      }
+    }
+
+    // Auto-refresh every 5 minutes
+    loadWeather();
+    setInterval(loadWeather, 5 * 60 * 1000);
+  </script>
+</body>
+</html>
