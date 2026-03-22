@@ -293,7 +293,7 @@
     <!-- CHART -->
     <div class="section-header">
       <div class="section-title">TEMPERATURE COMPARISON</div>
-      <div class="section-pill">°C · Today's Range</div>
+      <div class="section-pill">°F · Today's Range</div>
     </div>
     <div class="chart-container">
       <canvas id="tempChart"></canvas>
@@ -309,7 +309,7 @@
         <thead>
           <tr>
             <th>Location</th>
-            <th>Temp (°C)</th>
+            <th>Temp (°F)</th>
             <th>Feels Like</th>
             <th>Condition</th>
             <th>Humidity</th>
@@ -340,6 +340,21 @@
       return '⛈️';
     }
 
+    function toMph(kmh) {
+      if (kmh === null || kmh === undefined) return null;
+      return kmh * 0.621371;
+    }
+
+    function toIn(mm) {
+      if (mm === null || mm === undefined) return null;
+      return mm * 0.0393701;
+    }
+
+    function toF(c) {
+      if (c === null || c === undefined) return null;
+      return (c * 9/5) + 32;
+    }
+
     function fmt(val, unit='', decimals=1) {
       if (val === null || val === undefined) return '—';
       return `${parseFloat(val).toFixed(decimals)}${unit}`;
@@ -358,9 +373,9 @@
           <div class="card-city">${loc.name}</div>
           <div class="card-icon">${wmoIcon(loc.weather_code || 0)}</div>
           <div class="card-temp" style="color:${color}">
-            ${loc.temperature !== null ? Math.round(loc.temperature) : '—'}<span class="card-unit">°</span>
+            ${loc.temperature !== null ? Math.round(toF(loc.temperature)) : '—'}<span class="card-unit">°</span>
           </div>
-          <div class="card-feels">Feels like ${fmt(loc.feels_like, '°C')}</div>
+          <div class="card-feels">Feels like ${fmt(toF(loc.feels_like), '°F')}</div>
           <div class="card-condition">${loc.condition || '—'}</div>
         `;
         grid.appendChild(card);
@@ -373,7 +388,7 @@
 
       // Use current temp as single-point bar chart
       const labels  = locs.map(l => l.name);
-      const data    = locs.map(l => l.temperature);
+      const data    = locs.map(l => toF(l.temperature));
       const colors  = locs.map((_, i) => PALETTE[i % PALETTE.length]);
 
       chartInst = new Chart(ctx, {
@@ -381,7 +396,7 @@
         data: {
           labels,
           datasets: [{
-            label: 'Temperature (°C)',
+            label: 'Temperature (°F)',
             data,
             backgroundColor: colors.map(c => c + '33'),
             borderColor: colors,
@@ -405,7 +420,7 @@
               titleFont: { family: "'DM Mono', monospace", size: 11 },
               bodyFont: { family: "'DM Mono', monospace", size: 12 },
               callbacks: {
-                label: ctx => ` ${ctx.parsed.y.toFixed(1)} °C`
+                label: ctx => ` ${ctx.parsed.y.toFixed(1)} °F`
               }
             }
           },
@@ -420,7 +435,7 @@
               ticks: {
                 color: '#5a6a7a',
                 font: { family: "'DM Mono', monospace", size: 11 },
-                callback: v => v + '°C'
+                callback: v => v + '°F'
               },
               border: { color: 'rgba(255,255,255,0.06)' }
             }
@@ -437,8 +452,8 @@
       }
 
       const maxHum  = Math.max(...locs.map(l => l.humidity || 0));
-      const maxWind = Math.max(...locs.map(l => l.wind_speed || 0));
-      const maxPrec = Math.max(...locs.map(l => l.precipitation || 0));
+      const maxWind = Math.max(...locs.map(l => toMph(l.wind_speed) || 0));
+      const maxPrec = Math.max(...locs.map(l => toIn(l.precipitation) || 0));
       const maxTemp = Math.max(...locs.map(l => l.temperature || -999));
       const minTemp = Math.min(...locs.map(l => l.temperature ?? 999));
 
@@ -447,16 +462,16 @@
         const isHot  = loc.temperature === maxTemp;
         const isCold = loc.temperature === minTemp && minTemp !== maxTemp;
         const humPct  = maxHum  ? ((loc.humidity || 0) / maxHum * 100).toFixed(0) : 0;
-        const windPct = maxWind ? ((loc.wind_speed || 0) / maxWind * 100).toFixed(0) : 0;
-        const precPct = maxPrec ? ((loc.precipitation || 0) / maxPrec * 100).toFixed(0) : 0;
+        const windPct = maxWind ? ((toMph(loc.wind_speed) || 0) / maxWind * 100).toFixed(0) : 0;
+        const precPct = maxPrec ? ((toIn(loc.precipitation) || 0) / maxPrec * 100).toFixed(0) : 0;
 
         return `<tr>
           <td><div class="td-city">
             <div class="city-dot" style="background:${color}"></div>
             ${loc.name}
           </div></td>
-          <td class="${isHot ? 'val-high' : isCold ? 'val-low' : 'val-num'}">${fmt(loc.temperature, '°C')}</td>
-          <td class="val-num">${fmt(loc.feels_like, '°C')}</td>
+          <td class="${isHot ? 'val-high' : isCold ? 'val-low' : 'val-num'}">${fmt(toF(loc.temperature), '°F')}</td>
+          <td class="val-num">${fmt(toF(loc.feels_like), '°F')}</td>
           <td>${wmoIcon(loc.weather_code || 0)} ${loc.condition || '—'}</td>
           <td>
             <div class="bar-cell">
@@ -466,13 +481,13 @@
           </td>
           <td>
             <div class="bar-cell">
-              <span class="val-num">${fmt(loc.precipitation, 'mm')}</span>
+              <span class="val-num">${fmt(toIn(loc.precipitation), ' in')}</span>
               <div class="mini-bar-bg"><div class="mini-bar" style="width:${precPct}%;background:#4af0c4"></div></div>
             </div>
           </td>
           <td>
             <div class="bar-cell">
-              <span class="val-num">${fmt(loc.wind_speed, ' km/h', 1)}</span>
+              <span class="val-num">${fmt(toMph(loc.wind_speed), ' mph', 1)}</span>
               <div class="mini-bar-bg"><div class="mini-bar" style="width:${windPct}%;background:#f0c44a"></div></div>
             </div>
           </td>
