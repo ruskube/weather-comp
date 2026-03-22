@@ -33,14 +33,29 @@ last_updated: Optional[datetime] = None
 
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
 
-DEFAULT_LOCATIONS = [
-    {"name": "New York",    "lat": 40.7128,  "lon": -74.0060},
-    {"name": "London",      "lat": 51.5074,  "lon": -0.1278},
-    {"name": "Tokyo",       "lat": 35.6762,  "lon": 139.6503},
-    {"name": "Sydney",      "lat": -33.8688, "lon": 151.2093},
-    {"name": "Paris",       "lat": 48.8566,  "lon": 2.3522},
-    {"name": "São Paulo",   "lat": -23.5505, "lon": -46.6333},
-]
+import json
+import os
+
+_LOCATIONS_JSON = os.getenv("LOCATIONS_JSON", "")
+if _LOCATIONS_JSON:
+    try:
+        DEFAULT_LOCATIONS = json.loads(_LOCATIONS_JSON)
+        logger.info("Loaded %d locations from LOCATIONS_JSON", len(DEFAULT_LOCATIONS))
+    except Exception as e:
+        logger.warning("Failed to parse LOCATIONS_JSON: %s — using built-in defaults", e)
+        DEFAULT_LOCATIONS = []
+else:
+    DEFAULT_LOCATIONS = []
+
+if not DEFAULT_LOCATIONS:
+    DEFAULT_LOCATIONS = [
+        {"name": "New York",    "lat": 40.7128,  "lon": -74.0060},
+        {"name": "London",      "lat": 51.5074,  "lon": -0.1278},
+        {"name": "Tokyo",       "lat": 35.6762,  "lon": 139.6503},
+        {"name": "Sydney",      "lat": -33.8688, "lon": 151.2093},
+        {"name": "Paris",       "lat": 48.8566,  "lon": 2.3522},
+        {"name": "São Paulo",   "lat": -23.5505, "lon": -46.6333},
+    ]
 
 
 class LocationRequest(BaseModel):
