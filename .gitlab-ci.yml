@@ -15,16 +15,8 @@ variables:
 workflow:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "web"'
-      when: always
     - if: '$CI_PIPELINE_SOURCE == "api"'
-      when: always
-    - if: '$CI_COMMIT_BRANCH == "master" && $CI_PIPELINE_SOURCE == "push"'
-      changes:
-        - backend/Dockerfile
-        - backend/**/*
-        - frontend/Dockerfile
-        - frontend/**/*
-      when: always
+    - if: '$CI_COMMIT_BRANCH == "master"'
     - when: never
 
 # ════════════════════════════════════════════════════════
@@ -34,8 +26,6 @@ workflow:
 validate:
   stage: validate
   image: alpine:latest
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "master"'
   script:
     - echo "Validating project structure..."
     - test -f backend/Dockerfile  || (echo "❌ backend/Dockerfile not found"  && exit 1)
@@ -123,13 +113,6 @@ trigger-backend:
   variables:
     FULL_IMAGE:  "${BACKEND_IMAGE}:${IMAGE_TAG}"
     CONTEXT_DIR: "backend"
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "master"'
-      changes:
-        - backend/Dockerfile
-        - backend/**/*
-    - if: '$CI_PIPELINE_SOURCE == "web"'
-    - if: '$CI_PIPELINE_SOURCE == "api"'
   artifacts:
     when: always
     name: "trigger-backend-${CI_COMMIT_SHORT_SHA}"
@@ -143,13 +126,6 @@ trigger-frontend:
   variables:
     FULL_IMAGE:  "${FRONTEND_IMAGE}:${IMAGE_TAG}"
     CONTEXT_DIR: "frontend"
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "master"'
-      changes:
-        - frontend/Dockerfile
-        - frontend/**/*
-    - if: '$CI_PIPELINE_SOURCE == "web"'
-    - if: '$CI_PIPELINE_SOURCE == "api"'
   artifacts:
     when: always
     name: "trigger-frontend-${CI_COMMIT_SHORT_SHA}"
