@@ -23,7 +23,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Pull in only the installed packages from the builder stage 
+# Pull in only the installed packages from the builder stage
 COPY --from=builder /install /usr/local
 
 COPY main.py .

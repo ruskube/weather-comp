@@ -7,5 +7,3 @@ EXPOSE 80
 
 HEALTHCHECK --interval=30s --timeout=5s \
     CMD wget -qO- http://localhost/index.html || exit 1
-
-## trigger build
