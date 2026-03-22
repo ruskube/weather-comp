@@ -4,8 +4,8 @@
 
 # -- Number of replicas for each component
 replicaCount:
-  backend:  2
-  frontend: 2
+  backend:  1
+  frontend: 1
 
 # -- Container image settings
 image:
@@ -28,24 +28,24 @@ backend:
   refreshIntervalMinutes: 15
   # Default locations to pre-load on startup (max 6)
   locations:
-    - name: "New York"
+    - name: "Manchester, NH"
+      lat: 42.9634
+      lon: -71.4362
+    - name: "New York, NY"
       lat: 40.7128
       lon: -74.0060
-    - name: "London"
-      lat: 51.5074
-      lon: -0.1278
-    - name: "Tokyo"
-      lat: 35.6762
-      lon: 139.6503
-    - name: "Sydney"
-      lat: -33.8688
-      lon: 151.2093
-    - name: "Paris"
-      lat: 48.8566
-      lon: 2.3522
-    - name: "São Paulo"
-      lat: -23.5505
-      lon: -46.6333
+    - name: "Washington, DC"
+      lat: 38.9072
+      lon: -77.0369
+    - name: "St. Louis, MO"
+      lat: 38.6270
+      lon: -90.1994
+    - name: "San Antonio, TX"
+      lat: 29.4250
+      lon: -98.4863
+    - name: "Phoenix, AZ"
+      lat: 33.4484
+      lon: -112.0740
   resources:
     requests:
       cpu: "100m"
@@ -94,7 +94,7 @@ ingress:
 
 # -- Horizontal Pod Autoscaler
 autoscaling:
-  enabled: false
+  enabled: true
   backend:
     minReplicas: 1
     maxReplicas: 4
