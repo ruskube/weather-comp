@@ -100,11 +100,9 @@ def wmo_description(code: int) -> str:
 async def refresh_all(locations: list[dict]):
     global last_updated
     logger.info("Refreshing weather data for %d locations", len(locations))
-    tasks = {
-        loc["name"]: fetch_weather(loc["lat"], loc["lon"])
-        for loc in locations
-    }
-    results = await asyncio.gather(*tasks.values(), return_exceptions=True)
+    # Use a list (not dict) so no names are deduplicated and zip order is guaranteed
+    tasks = [fetch_weather(loc["lat"], loc["lon"]) for loc in locations]
+    results = await asyncio.gather(*tasks, return_exceptions=True)
     for loc, result in zip(locations, results):
         key = f"{loc['lat']},{loc['lon']}"
         if isinstance(result, Exception):
