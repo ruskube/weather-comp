@@ -5,7 +5,9 @@ and caches it for the frontend.
 """
 
 import asyncio
+import json
 import logging
+import os
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -33,9 +35,6 @@ last_updated: Optional[datetime] = None
 
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
 
-import json
-import os
-
 _LOCATIONS_JSON = os.getenv("LOCATIONS_JSON", "")
 if _LOCATIONS_JSON:
     try:
@@ -49,17 +48,17 @@ else:
 
 if not DEFAULT_LOCATIONS:
     DEFAULT_LOCATIONS = [
-        {"name": "New York",    "lat": 40.7128,  "lon": -74.0060},
-        {"name": "London",      "lat": 51.5074,  "lon": -0.1278},
-        {"name": "Tokyo",       "lat": 35.6762,  "lon": 139.6503},
-        {"name": "Sydney",      "lat": -33.8688, "lon": 151.2093},
-        {"name": "Paris",       "lat": 48.8566,  "lon": 2.3522},
-        {"name": "São Paulo",   "lat": -23.5505, "lon": -46.6333},
+        {"name": "New York",   "lat": 40.7128,  "lon": -74.0060},
+        {"name": "London",     "lat": 51.5074,  "lon": -0.1278},
+        {"name": "Tokyo",      "lat": 35.6762,  "lon": 139.6503},
+        {"name": "Sydney",     "lat": -33.8688, "lon": 151.2093},
+        {"name": "Paris",      "lat": 48.8566,  "lon": 2.3522},
+        {"name": "São Paulo",  "lat": -23.5505, "lon": -46.6333},
     ]
 
 
 class LocationRequest(BaseModel):
-    locations: list[dict]  # [{"name": str, "lat": float, "lon": float}]
+    locations: list[dict]
 
 
 async def fetch_weather(lat: float, lon: float) -> dict:
@@ -68,13 +67,23 @@ async def fetch_weather(lat: float, lon: float) -> dict:
         "longitude": lon,
         "current": [
             "temperature_2m",
+            "apparent_temperature",
             "relative_humidity_2m",
             "precipitation",
             "wind_speed_10m",
             "weather_code",
-            "apparent_temperature",
+            "uv_index",
         ],
-        "hourly": "temperature_2m",
+        "hourly": [
+            "temperature_2m",
+            "precipitation_probability",
+        ],
+        "daily": [
+            "temperature_2m_max",
+            "temperature_2m_min",
+            "uv_index_max",
+            "precipitation_probability_max",
+        ],
         "forecast_days": 1,
         "timezone": "auto",
     }
@@ -97,10 +106,42 @@ def wmo_description(code: int) -> str:
     return mapping.get(code, f"Code {code}")
 
 
+def parse_location(loc: dict, result: dict) -> dict:
+    c       = result["current"]
+    hourly  = result.get("hourly", {})
+    daily   = result.get("daily", {})
+    tz      = result.get("timezone", "UTC")
+
+    return {
+        "name":                     loc["name"],
+        "lat":                      loc["lat"],
+        "lon":                      loc["lon"],
+        "timezone":                 tz,
+        # current
+        "temperature":              c.get("temperature_2m"),
+        "feels_like":               c.get("apparent_temperature"),
+        "humidity":                 c.get("relative_humidity_2m"),
+        "precipitation":            c.get("precipitation"),
+        "wind_speed":               c.get("wind_speed_10m"),
+        "uv_index":                 c.get("uv_index"),
+        "weather_code":             c.get("weather_code", 0),
+        "condition":                wmo_description(c.get("weather_code", 0)),
+        # daily
+        "temp_max":                 (daily.get("temperature_2m_max") or [None])[0],
+        "temp_min":                 (daily.get("temperature_2m_min") or [None])[0],
+        "uv_index_max":             (daily.get("uv_index_max") or [None])[0],
+        "precip_probability_max":   (daily.get("precipitation_probability_max") or [None])[0],
+        # hourly arrays (24 values)
+        "hourly_temps":             (hourly.get("temperature_2m") or [])[:24],
+        "hourly_precip_prob":       (hourly.get("precipitation_probability") or [])[:24],
+        "hourly_times":             (hourly.get("time") or [])[:24],
+        "fetched_at":               datetime.now(timezone.utc).isoformat(),
+    }
+
+
 async def refresh_all(locations: list[dict]):
     global last_updated
     logger.info("Refreshing weather data for %d locations", len(locations))
-    # Use a list (not dict) so no names are deduplicated and zip order is guaranteed
     tasks = [fetch_weather(loc["lat"], loc["lon"]) for loc in locations]
     results = await asyncio.gather(*tasks, return_exceptions=True)
     for loc, result in zip(locations, results):
@@ -108,22 +149,7 @@ async def refresh_all(locations: list[dict]):
         if isinstance(result, Exception):
             logger.error("Failed to fetch %s: %s", loc["name"], result)
             continue
-        c = result["current"]
-        hourly_temps = result.get("hourly", {}).get("temperature_2m", [])
-        weather_cache[key] = {
-            "name": loc["name"],
-            "lat": loc["lat"],
-            "lon": loc["lon"],
-            "temperature": c.get("temperature_2m"),
-            "feels_like": c.get("apparent_temperature"),
-            "humidity": c.get("relative_humidity_2m"),
-            "precipitation": c.get("precipitation"),
-            "wind_speed": c.get("wind_speed_10m"),
-            "condition": wmo_description(c.get("weather_code", 0)),
-            "weather_code": c.get("weather_code", 0),
-            "hourly_temps": hourly_temps[:24],
-            "fetched_at": datetime.now(timezone.utc).isoformat(),
-        }
+        weather_cache[key] = parse_location(loc, result)
     last_updated = datetime.now(timezone.utc)
     logger.info("Weather cache updated at %s", last_updated)
 
@@ -159,10 +185,7 @@ async def health():
 async def get_weather():
     if not weather_cache:
         raise HTTPException(503, "Weather data not yet available")
-    return {
-        "locations": list(weather_cache.values()),
-        "last_updated": last_updated,
-    }
+    return {"locations": list(weather_cache.values()), "last_updated": last_updated}
 
 
 @app.post("/api/weather/refresh")
@@ -179,21 +202,7 @@ async def custom_locations(req: LocationRequest):
     for loc in locs:
         try:
             data = await fetch_weather(loc["lat"], loc["lon"])
-            c = data["current"]
-            results.append({
-                "name": loc.get("name", f"{loc['lat']},{loc['lon']}"),
-                "lat": loc["lat"],
-                "lon": loc["lon"],
-                "temperature": c.get("temperature_2m"),
-                "feels_like": c.get("apparent_temperature"),
-                "humidity": c.get("relative_humidity_2m"),
-                "precipitation": c.get("precipitation"),
-                "wind_speed": c.get("wind_speed_10m"),
-                "condition": wmo_description(c.get("weather_code", 0)),
-                "weather_code": c.get("weather_code", 0),
-                "hourly_temps": data.get("hourly", {}).get("temperature_2m", [])[:24],
-                "fetched_at": datetime.now(timezone.utc).isoformat(),
-            })
+            results.append(parse_location(loc, data))
         except Exception as e:
             logger.error("Error fetching %s: %s", loc.get("name"), e)
     return {"locations": results, "last_updated": datetime.now(timezone.utc)}
