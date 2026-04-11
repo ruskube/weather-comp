@@ -29,8 +29,8 @@ backend:
   # Default locations to pre-load on startup (max 6)
   locations:
     - name: "Manchester, NH"
-      lat: 42.9634
-      lon: -71.4362
+      lat: 42.995640
+      lon: -71.454788
     - name: "New York, NY"
       lat: 40.7128
       lon: -74.0060
