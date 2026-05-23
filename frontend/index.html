@@ -769,45 +769,58 @@ function buildForecastCards(locs) {
 // ═══════════════════════════════════════════════════════
 // PAGE: WEEKEND  (#/weekend)
 // ═══════════════════════════════════════════════════════
+function isSaturday(dateStr) { return new Date(dateStr + 'T12:00:00').getDay() === 6; }
+function isSunday(dateStr)   { return new Date(dateStr + 'T12:00:00').getDay() === 0; }
+
 function pageWeekend() {
   const app  = document.getElementById('app');
   const locs = state.locs;
 
-  // find next Saturday and Sunday across all locs
-  const firstLoc   = locs[0];
-  const wkDays     = (firstLoc?.daily || []).filter(d => isWeekend(d.date));
-  const satLabel   = wkDays[0] ? `${dayName(wkDays[0].date)} ${shortDate(wkDays[0].date)}` : 'Saturday';
-  const sunLabel   = wkDays[1] ? `${dayName(wkDays[1].date)} ${shortDate(wkDays[1].date)}` : 'Sunday';
+  // find Saturday and Sunday separately from 7-day forecast
+  const firstLoc = locs[0];
+  const allDays  = firstLoc?.daily || [];
+  const sat      = allDays.find(d => isSaturday(d.date));
+  const sun      = allDays.find(d => isSunday(d.date));
+  const satLabel = sat ? `${dayName(sat.date)} ${shortDate(sat.date)}` : 'Saturday';
+  const sunLabel = sun ? `${dayName(sun.date)} ${shortDate(sun.date)}` : 'Sunday';
+  const hasSat   = !!sat;
+  const hasSun   = !!sun;
 
   app.innerHTML = `
     <div class="sh">
       <div class="sh-title">WEEKEND FORECAST</div>
-      <div class="sh-pill">${satLabel} & ${sunLabel}</div>
+      <div class="sh-pill">${hasSat && hasSun ? satLabel + ' & ' + sunLabel : hasSat ? satLabel : hasSun ? sunLabel : 'This Weekend'}</div>
     </div>
 
+    ${hasSat ? `
     <div class="sh" style="margin-top:0;margin-bottom:12px">
       <div class="sh-title" style="font-size:1rem;color:var(--hot)">SATURDAY — ${satLabel}</div>
     </div>
     <div class="weekend-grid" id="wk-sat"></div>
+    ` : ''}
 
+    ${hasSun ? `
     <div class="sh" style="margin-bottom:12px">
       <div class="sh-title" style="font-size:1rem;color:var(--cold)">SUNDAY — ${sunLabel}</div>
     </div>
     <div class="weekend-grid" id="wk-sun"></div>
+    ` : ''}
+
+    ${!hasSat && !hasSun ? '<div class="empty"><div class="empty-big">📅</div>No weekend days in forecast window</div>' : ''}
   `;
 
-  buildWeekendGrid(locs, 'wk-sat', 0);
-  buildWeekendGrid(locs, 'wk-sun', 1);
+  if (hasSat) buildWeekendDayGrid(locs, 'wk-sat', 'saturday');
+  if (hasSun) buildWeekendDayGrid(locs, 'wk-sun', 'sunday');
 }
 
-function buildWeekendGrid(locs, containerId, wkIndex) {
+function buildWeekendDayGrid(locs, containerId, dayOfWeek) {
   const container = document.getElementById(containerId);
   if (!container) return;
+  const matchFn = dayOfWeek === 'saturday' ? isSaturday : isSunday;
 
   locs.forEach((loc, i) => {
-    const color  = PAL[i%PAL.length];
-    const wkDays = (loc.daily || []).filter(d => isWeekend(d.date));
-    const day    = wkDays[wkIndex];
+    const color = PAL[i%PAL.length];
+    const day   = (loc.daily || []).find(d => matchFn(d.date));
     if (!day) return;
 
     const sunriseTime = day.sunrise ? day.sunrise.slice(11,16) : '—';
