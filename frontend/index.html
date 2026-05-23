@@ -216,26 +216,32 @@
     .h-now td { color: var(--accent); }
 
     /* ── weekend page ──────────────────────────────── */
-    .weekend-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-      gap: 16px; margin-bottom: 48px;
-    }
-    .wk-card {
+    .wk-loc-grid { display: flex; flex-direction: column; gap: 16px; margin-bottom: 48px; }
+    .wk-loc-card {
       background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
-      padding: 24px 20px; animation: fadeUp 0.4s ease both;
+      overflow: hidden; animation: fadeUp 0.4s ease both;
     }
-    .wk-city { font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
-    .wk-day { font-family: var(--display); font-size: 2rem; letter-spacing: 0.1em; color: var(--accent); margin-bottom: 12px; }
-    .wk-icon { font-size: 2.5rem; margin-bottom: 10px; }
-    .wk-temp { font-family: var(--display); font-size: 3.5rem; line-height: 1; margin-bottom: 6px; }
-    .wk-hilow { font-family: var(--mono); font-size: 0.65rem; color: var(--muted); margin-bottom: 8px; }
-    .wk-cond { font-family: var(--mono); font-size: 0.72rem; margin-bottom: 14px; }
-    .wk-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .wk-stat { background: var(--panel2); border-radius: 4px; padding: 8px 10px; }
-    .wk-stat-label { font-family: var(--mono); font-size: 0.55rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
-    .wk-stat-val { font-family: var(--mono); font-size: 0.8rem; color: var(--text); }
-    .wk-sunrise { font-family: var(--mono); font-size: 0.62rem; color: var(--muted); margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .wk-loc-header {
+      display: flex; align-items: baseline; justify-content: space-between;
+      padding: 14px 20px 12px; border-bottom: 1px solid var(--border);
+      background: rgba(255,255,255,0.015);
+    }
+    .wk-loc-tz { font-family: var(--mono); font-size: 0.6rem; color: var(--muted); }
+    .wk-city { font-family: var(--body); font-weight: 500; font-size: 0.95rem; }
+    .wk-days-row { display: grid; grid-template-columns: 1fr auto 1fr; }
+    .wk-divider { width: 1px; background: var(--border); margin: 20px 0; }
+    .wk-day-col { padding: 20px 24px; }
+    .wk-day-name { font-family: var(--display); font-size: 1.6rem; letter-spacing: 0.1em; margin-bottom: 2px; }
+    .wk-day-date { font-family: var(--mono); font-size: 0.58rem; color: var(--muted); margin-bottom: 14px; }
+    .wk-day-icon { font-size: 2rem; margin-bottom: 8px; }
+    .wk-day-temp { font-family: var(--display); font-size: 3rem; line-height: 1; margin-bottom: 4px; }
+    .wk-day-hilow { font-family: var(--mono); font-size: 0.6rem; color: var(--muted); margin-bottom: 6px; display: flex; gap: 10px; }
+    .wk-day-cond { font-family: var(--mono); font-size: 0.7rem; margin-bottom: 14px; }
+    .wk-day-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+    .wk-stat { background: var(--panel2); border-radius: 4px; padding: 7px 10px; }
+    .wk-stat-label { font-family: var(--mono); font-size: 0.52rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+    .wk-stat-val { font-family: var(--mono); font-size: 0.78rem; color: var(--text); }
+    .wk-sunrise { font-family: var(--mono); font-size: 0.6rem; color: var(--muted); padding-top: 10px; border-top: 1px solid var(--border); }
 
     /* ── location modal ────────────────────────────── */
     .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100; display: none; align-items: center; justify-content: center; padding: 20px; }
@@ -543,7 +549,7 @@ function buildHomeCards(locs) {
       </div>
       <div class="spark-wrap">
         <div class="spark-label">24h Temperature (°F)</div>
-        <canvas style="width:100%;height:75px" id="spark-${i}"></canvas>
+        <div style="position:relative;height:75px;width:100%"><canvas id="spark-${i}"></canvas></div>
       </div>
     `;
     card.addEventListener('click', () => toggleSpark(card, loc, i, color));
@@ -676,8 +682,8 @@ function pageForecast() {
     </div>
 
     <div class="sh" style="margin-top:0">
-      <div class="sh-title" style="font-size:1.1rem">TEMPERATURE RANGE</div>
-      <div class="sh-pill">Hi/Lo comparison across all cities</div>
+      <div class="sh-title" style="font-size:1.1rem">AVERAGE TEMPERATURE</div>
+      <div class="sh-pill">Daily average across all cities</div>
     </div>
     <div class="chart-panel">
       <canvas class="chart-canvas-lg" id="chartRange"></canvas>
@@ -692,32 +698,30 @@ function pageForecast() {
 }
 
 function buildRangeChart(locs, dayLabels) {
-  const datasets = [];
-  locs.forEach((loc, i) => {
+  // Use the shortest daily array length to guarantee all datasets align
+  const minDays = Math.min(...locs.map(l => (l.daily||[]).length));
+  const labels  = dayLabels.slice(0, minDays);
+  const datasets = locs.map((loc, i) => {
     const color = PAL[i%PAL.length];
-    const highs = (loc.daily||[]).map(d => toF(d.temp_max));
-    const lows  = (loc.daily||[]).map(d => toF(d.temp_min));
-    datasets.push({
-      label: `${loc.name} Hi`,
-      data: highs, borderColor: color, backgroundColor: color+'22',
-      borderWidth: 2, pointRadius: 3, pointBackgroundColor: color,
-      tension: 0.3, fill: false,
+    const avgs  = (loc.daily||[]).slice(0, minDays).map(d => {
+      const hi = toF(d.temp_max), lo = toF(d.temp_min);
+      return (hi != null && lo != null) ? (hi + lo) / 2 : null;
     });
-    datasets.push({
-      label: `${loc.name} Lo`,
-      data: lows, borderColor: color, backgroundColor: 'transparent',
-      borderWidth: 1.5, borderDash: [4,3], pointRadius: 2, pointBackgroundColor: color,
-      tension: 0.3, fill: false,
-    });
+    return {
+      label: loc.name,
+      data: avgs, borderColor: color, backgroundColor: color+'18',
+      borderWidth: 2, pointRadius: 4, pointBackgroundColor: color,
+      tension: 0.35, fill: true,
+    };
   });
 
   makeChart('chartRange', {
     type: 'line',
-    data: { labels: dayLabels, datasets },
+    data: { labels, datasets },
     options: { ...CHART_DEFAULTS, maintainAspectRatio: false,
       plugins: { ...CHART_DEFAULTS.plugins,
-        legend: { display: true, labels: { color: '#5a6a7a', font: { family: "'DM Mono', monospace", size: 10 }, boxWidth: 12, filter: item => !item.text.includes(' Lo') } },
-        tooltip: { ...CHART_DEFAULTS.plugins.tooltip, mode: 'index', intersect: false, callbacks: { label: c => ` ${c.dataset.label}: ${c.parsed.y.toFixed(0)}°F` } }
+        legend: { display: true, labels: { color: '#5a6a7a', font: { family: "'DM Mono', monospace", size: 10 }, boxWidth: 12 } },
+        tooltip: { ...CHART_DEFAULTS.plugins.tooltip, mode: 'index', intersect: false, callbacks: { label: c => ` ${c.dataset.label}: ${c.parsed.y != null ? c.parsed.y.toFixed(0)+'°F' : '—'}` } }
       },
       scales: { ...CHART_DEFAULTS.scales, y: { ...CHART_DEFAULTS.scales.y, ticks: { ...CHART_DEFAULTS.scales.y.ticks, callback: v => v+'°F' } } }
     }
@@ -776,92 +780,83 @@ function pageWeekend() {
   const app  = document.getElementById('app');
   const locs = state.locs;
 
-  // find Saturday and Sunday separately from 7-day forecast
   const firstLoc = locs[0];
   const allDays  = firstLoc?.daily || [];
-  const sat      = allDays.find(d => isSaturday(d.date));
-  const sun      = allDays.find(d => isSunday(d.date));
+  const sat = allDays.find(d => isSaturday(d.date));
+  const sun = allDays.find(d => isSunday(d.date));
   const satLabel = sat ? `${dayName(sat.date)} ${shortDate(sat.date)}` : 'Saturday';
   const sunLabel = sun ? `${dayName(sun.date)} ${shortDate(sun.date)}` : 'Sunday';
-  const hasSat   = !!sat;
-  const hasSun   = !!sun;
+  const hasSat = !!sat;
+  const hasSun = !!sun;
+
+  if (!hasSat && !hasSun) {
+    app.innerHTML = '<div class="empty"><div class="empty-big">📅</div>No weekend days in the 7-day forecast window</div>';
+    return;
+  }
 
   app.innerHTML = `
     <div class="sh">
       <div class="sh-title">WEEKEND FORECAST</div>
-      <div class="sh-pill">${hasSat && hasSun ? satLabel + ' & ' + sunLabel : hasSat ? satLabel : hasSun ? sunLabel : 'This Weekend'}</div>
+      <div class="sh-pill">${hasSat && hasSun ? satLabel + ' & ' + sunLabel : hasSat ? satLabel : sunLabel}</div>
     </div>
-
-    ${hasSat ? `
-    <div class="sh" style="margin-top:0;margin-bottom:12px">
-      <div class="sh-title" style="font-size:1rem;color:var(--hot)">SATURDAY — ${satLabel}</div>
-    </div>
-    <div class="weekend-grid" id="wk-sat"></div>
-    ` : ''}
-
-    ${hasSun ? `
-    <div class="sh" style="margin-bottom:12px">
-      <div class="sh-title" style="font-size:1rem;color:var(--cold)">SUNDAY — ${sunLabel}</div>
-    </div>
-    <div class="weekend-grid" id="wk-sun"></div>
-    ` : ''}
-
-    ${!hasSat && !hasSun ? '<div class="empty"><div class="empty-big">📅</div>No weekend days in forecast window</div>' : ''}
+    <div class="wk-loc-grid" id="wk-grid"></div>
   `;
 
-  if (hasSat) buildWeekendDayGrid(locs, 'wk-sat', 'saturday');
-  if (hasSun) buildWeekendDayGrid(locs, 'wk-sun', 'sunday');
+  buildWeekendByLocation(locs, hasSat, hasSun);
 }
 
-function buildWeekendDayGrid(locs, containerId, dayOfWeek) {
-  const container = document.getElementById(containerId);
-  if (!container) return;
-  const matchFn = dayOfWeek === 'saturday' ? isSaturday : isSunday;
+function buildWeekendByLocation(locs, hasSat, hasSun) {
+  const grid = document.getElementById('wk-grid');
+  if (!grid) return;
 
   locs.forEach((loc, i) => {
-    const color = PAL[i%PAL.length];
-    const day   = (loc.daily || []).find(d => matchFn(d.date));
-    if (!day) return;
-
-    const sunriseTime = day.sunrise ? day.sunrise.slice(11,16) : '—';
-    const sunsetTime  = day.sunset  ? day.sunset.slice(11,16)  : '—';
+    const color = PAL[i % PAL.length];
+    const sat   = hasSat ? (loc.daily || []).find(d => isSaturday(d.date)) : null;
+    const sun   = hasSun ? (loc.daily || []).find(d => isSunday(d.date))   : null;
+    if (!sat && !sun) return;
 
     const card = document.createElement('div');
-    card.className = 'wk-card';
-    card.style.animationDelay = `${i*60}ms`;
-    card.style.borderTopColor = color;
-    card.style.borderTopWidth = '2px';
+    card.className = 'wk-loc-card';
+    card.style.animationDelay = `${i * 60}ms`;
+    card.style.setProperty('--loc-color', color);
+
+    const dayHtml = (day, accentColor) => {
+      if (!day) return '';
+      const sunriseTime = day.sunrise ? day.sunrise.slice(11,16) : '—';
+      const sunsetTime  = day.sunset  ? day.sunset.slice(11,16)  : '—';
+      return `
+        <div class="wk-day-col">
+          <div class="wk-day-name" style="color:${accentColor}">${dayName(day.date)}</div>
+          <div class="wk-day-date">${shortDate(day.date)}</div>
+          <div class="wk-day-icon">${wmoIcon(day.weather_code)}</div>
+          <div class="wk-day-temp" style="color:${accentColor}">${fmtF(day.temp_max)}</div>
+          <div class="wk-day-hilow">
+            <span style="color:var(--hot)">▲${fmtF(day.temp_max)}</span>
+            <span style="color:var(--cold)">▼${fmtF(day.temp_min)}</span>
+          </div>
+          <div class="wk-day-cond">${day.condition}</div>
+          <div class="wk-day-stats">
+            <div class="wk-stat"><div class="wk-stat-label">Feels</div><div class="wk-stat-val">${fmtF(day.feels_max)}</div></div>
+            <div class="wk-stat"><div class="wk-stat-label">Rain</div><div class="wk-stat-val">${day.precip_prob != null ? Math.round(day.precip_prob)+'%' : '—'}</div></div>
+            <div class="wk-stat"><div class="wk-stat-label">Wind</div><div class="wk-stat-val">${fmt(toMph(day.wind_max),' mph',0)}</div></div>
+            <div class="wk-stat"><div class="wk-stat-label">UV</div><div class="wk-stat-val">${uvLabel(day.uv_max)}</div></div>
+          </div>
+          <div class="wk-sunrise">🌅 ${sunriseTime} &nbsp; 🌇 ${sunsetTime}</div>
+        </div>`;
+    };
+
     card.innerHTML = `
-      <div class="wk-city">${loc.name}</div>
-      <div class="wk-day" style="color:${color}">${dayName(day.date)}</div>
-      <div class="wk-icon">${wmoIcon(day.weather_code)}</div>
-      <div class="wk-temp" style="color:${color}">${fmtF(day.temp_max)}</div>
-      <div class="wk-hilow">
-        <span style="color:var(--hot)">▲ ${fmtF(day.temp_max)}</span> &nbsp;
-        <span style="color:var(--cold)">▼ ${fmtF(day.temp_min)}</span>
+      <div class="wk-loc-header" style="border-left:3px solid ${color}">
+        <div class="wk-city">${loc.name}</div>
+        <div class="wk-loc-tz">${localTime(loc.timezone)}</div>
       </div>
-      <div class="wk-cond">${day.condition}</div>
-      <div class="wk-stats">
-        <div class="wk-stat">
-          <div class="wk-stat-label">Feels Like</div>
-          <div class="wk-stat-val">${fmtF(day.feels_max)} / ${fmtF(day.feels_min)}</div>
-        </div>
-        <div class="wk-stat">
-          <div class="wk-stat-label">Rain Chance</div>
-          <div class="wk-stat-val">${day.precip_prob != null ? Math.round(day.precip_prob)+'%' : '—'}</div>
-        </div>
-        <div class="wk-stat">
-          <div class="wk-stat-label">Wind</div>
-          <div class="wk-stat-val">${fmt(toMph(day.wind_max),' mph',0)}</div>
-        </div>
-        <div class="wk-stat">
-          <div class="wk-stat-label">UV Index</div>
-          <div class="wk-stat-val">${uvLabel(day.uv_max)}</div>
-        </div>
+      <div class="wk-days-row">
+        ${dayHtml(sat, 'var(--hot)')}
+        ${sat && sun ? '<div class="wk-divider"></div>' : ''}
+        ${dayHtml(sun, 'var(--cold)')}
       </div>
-      <div class="wk-sunrise">🌅 ${sunriseTime} &nbsp;&nbsp; 🌇 ${sunsetTime}</div>
     `;
-    container.appendChild(card);
+    grid.appendChild(card);
   });
 }
 
@@ -880,7 +875,7 @@ function pageHourly() {
   app.innerHTML = `
     <div class="sh">
       <div class="sh-title">HOURLY DETAIL</div>
-      <div class="sh-pill">7-Day · 168 Hours</div>
+      <div class="sh-pill" id="hourly-tz-pill">7-Day · 168 Hours</div>
     </div>
     <div class="city-picker" id="city-picker"></div>
 
@@ -928,12 +923,53 @@ function renderHourly(loc) {
   buildHourlyTable(loc);
 }
 
+// Convert a naive datetime string (as returned by Open-Meteo in loc's TZ)
+// to a Date object by treating it as the given IANA timezone.
+function locTimeToDate(naiveStr, ianaTimezone) {
+  // "2025-05-23T14:00" — interpret in the location's timezone
+  const [datePart, timePart] = naiveStr.split('T');
+  const [y, mo, d] = datePart.split('-').map(Number);
+  const [h, m] = (timePart || '00:00').split(':').map(Number);
+  // Use Intl to find the UTC offset at that moment for that timezone
+  const approxUtc = Date.UTC(y, mo - 1, d, h, m);
+  const locStr = new Date(approxUtc).toLocaleString('en-US', { timeZone: ianaTimezone, hour12: false,
+    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  // locStr is in loc TZ; we need to reconstruct with the right offset
+  // Simpler: use the offset between what we passed and what loc shows
+  const ref = new Date(approxUtc);
+  const locHour = parseInt(new Date(approxUtc).toLocaleString('en-US', { timeZone: ianaTimezone, hour: '2-digit', hour12: false }));
+  const utcHour = ref.getUTCHours();
+  const offsetH = h - locHour; // hours we need to shift
+  return new Date(Date.UTC(y, mo - 1, d, h + offsetH, m));
+}
+
+function fmtHourBrowser(naiveStr, ianaTimezone) {
+  const dt = locTimeToDate(naiveStr, ianaTimezone);
+  return dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+}
+function fmtDateBrowser(naiveStr, ianaTimezone) {
+  const dt = locTimeToDate(naiveStr, ianaTimezone);
+  return dt.toLocaleDateString([], { month: 'numeric', day: 'numeric' });
+}
+function isNewDayBrowser(naiveStr, ianaTimezone) {
+  const dt = locTimeToDate(naiveStr, ianaTimezone);
+  return dt.getHours() === 0 && dt.getMinutes() === 0;
+}
+function isNowHourBrowser(naiveStr, ianaTimezone) {
+  const dt  = locTimeToDate(naiveStr, ianaTimezone);
+  const now = new Date();
+  return dt.getFullYear() === now.getFullYear()
+      && dt.getMonth()    === now.getMonth()
+      && dt.getDate()     === now.getDate()
+      && dt.getHours()    === now.getHours();
+}
+
 function buildHourlyChart(loc) {
   const hours  = loc.hourly || [];
+  const tz     = loc.timezone || 'UTC';
   const labels = hours.map(h => {
-    const t = h.time.slice(11,16);
-    const d = h.time.slice(5,10).replace('-','/');
-    return h.time.slice(11,13) === '00' ? d : t;
+    if (isNewDayBrowser(h.time, tz)) return fmtDateBrowser(h.time, tz);
+    return fmtHourBrowser(h.time, tz);
   });
 
   makeChart('chartHourly', {
@@ -981,15 +1017,24 @@ function buildHourlyChart(loc) {
 function buildHourlyTable(loc) {
   const tbody = document.getElementById('hourly-table');
   if (!tbody) return;
-  const nowHour = new Date().toISOString().slice(0, 13);
-  const hours   = loc.hourly || [];
+  const tz    = loc.timezone || 'UTC';
+  const hours = loc.hourly || [];
+
+  // Update pill to show browser TZ
+  const pill = document.getElementById('hourly-tz-pill');
+  if (pill) {
+    const browserTZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    pill.textContent = `7-Day · Your time (${browserTZ})`;
+  }
 
   tbody.innerHTML = hours.map(h => {
-    const hHour  = h.time.slice(0,13);
-    const isNow  = hHour === nowHour;
-    const tLabel = h.time.slice(11,16);
-    const dLabel = h.time.slice(5,10).replace('-','/');
-    const timeStr = h.time.slice(11,13) === '00' ? `<strong>${dLabel}</strong> 00:00` : tLabel;
+    const isNow    = isNowHourBrowser(h.time, tz);
+    const isNewDay = isNewDayBrowser(h.time, tz);
+    const timeDisp = fmtHourBrowser(h.time, tz);
+    const dateDisp = fmtDateBrowser(h.time, tz);
+    const timeStr  = isNewDay
+      ? `<strong>${dateDisp}</strong> ${timeDisp}`
+      : timeDisp;
 
     return `<tr class="${isNow?'h-now':''}">
       <td class="h-time">${timeStr}${isNow?' ◀ now':''}</td>
