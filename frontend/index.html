@@ -254,6 +254,8 @@
     .loc-in.nm { flex: 2; }
     .loc-in.co { flex: 1; }
     .loc-rm { background: none; border: 1px solid var(--border); color: var(--muted); cursor: pointer; border-radius: 3px; padding: 7px 10px; transition: all 0.2s; }
+    .city-hit { display: block; width: 100%; text-align: left; margin-bottom: 6px; cursor: pointer; }
+    #city-results { margin-bottom: 10px; font-size: 0.73rem; color: var(--muted); }
     .loc-rm:hover { border-color: var(--danger); color: var(--danger); }
     .modal-actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
     .modal-note { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); margin-top: 16px; line-height: 1.7; }
@@ -291,6 +293,11 @@
   <div class="overlay" id="loc-modal" onclick="handleOverlay(event)">
     <div class="modal">
       <div class="modal-title">EDIT LOCATIONS</div>
+      <div class="loc-row">
+        <input class="loc-in nm" id="city-q" placeholder="Search city, e.g. Bedford, NH" onkeydown="if(event.key==='Enter')searchCity()"/>
+        <button class="btn" onclick="searchCity()">Search</button>
+      </div>
+      <div id="city-results"></div>
       <div id="loc-rows"></div>
       <div class="modal-actions">
         <button class="btn" onclick="addLocRow()">+ Add</button>
@@ -299,7 +306,7 @@
         <button class="btn btn-ghost" onclick="closeEditor()">Cancel</button>
       </div>
       <div class="modal-note">
-        Saved to your browser · Find lat/lon at <a href="https://www.latlong.net" target="_blank">latlong.net</a> · Max 6 locations
+        Saved to your browser · City search by <a href="https://open-meteo.com/en/docs/geocoding-api" target="_blank" rel="noopener">Open-Meteo</a> · Max 6 locations
       </div>
     </div>
   </div>
@@ -1047,6 +1054,9 @@ function buildHourlyTable(loc) {
 function openEditor() {
   const rows = document.getElementById('loc-rows');
   rows.innerHTML = '';
+  citySearchId++;
+  document.getElementById('city-q').value = '';
+  document.getElementById('city-results').textContent = '';
   const locs = getCustomLocs() || state.locs.map(l => ({ name: l.name, lat: l.lat, lon: l.lon }));
   locs.forEach(l => addLocRow(l));
   document.getElementById('loc-modal').classList.add('open');
@@ -1060,12 +1070,53 @@ function addLocRow(loc = {}) {
   const row = document.createElement('div');
   row.className = 'loc-row';
   row.innerHTML = `
-    <input class="loc-in nm" placeholder="City name" value="${loc.name||''}"/>
-    <input class="loc-in co" placeholder="Latitude" value="${loc.lat||''}" type="number" step="0.0001"/>
-    <input class="loc-in co" placeholder="Longitude" value="${loc.lon||''}" type="number" step="0.0001"/>
+    <input class="loc-in nm" placeholder="City name" />
+    <input class="loc-in co" placeholder="Latitude" type="number" step="0.0001"/>
+    <input class="loc-in co" placeholder="Longitude" type="number" step="0.0001"/>
     <button class="loc-rm" onclick="this.parentElement.remove()">✕</button>
   `;
+  const [nm, la, lo] = row.querySelectorAll('input');
+  nm.value = loc.name ?? '';
+  la.value = loc.lat ?? '';
+  lo.value = loc.lon ?? '';
   rows.appendChild(row);
+}
+
+let citySearchId = 0;
+
+async function searchCity() {
+  const q = document.getElementById('city-q').value.trim();
+  const box = document.getElementById('city-results');
+  const id = ++citySearchId;
+  if (q.length < 2) { box.textContent = 'Type at least 2 characters'; return; }
+  box.textContent = 'Searching…';
+  try {
+    const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=5&language=en&name=${encodeURIComponent(q)}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const hits = (await res.json()).results || [];
+    if (id !== citySearchId) return; // a newer search has started
+    box.textContent = hits.length ? '' : 'No matches';
+    hits.forEach(hit => {
+      const btn = document.createElement('button');
+      btn.className = 'btn btn-ghost city-hit';
+      btn.textContent = [hit.name, hit.admin1, hit.country].filter(Boolean).join(', ');
+      btn.addEventListener('click', () => pickCity(hit));
+      box.appendChild(btn);
+    });
+  } catch (e) {
+    if (id === citySearchId) box.textContent = 'Search failed. You can still add coordinates by hand.';
+  }
+}
+
+function pickCity(hit) {
+  const rows = document.getElementById('loc-rows');
+  const box = document.getElementById('city-results');
+  // reuse an empty row if there is one
+  [...rows.children].find(r => [...r.querySelectorAll('input')].every(i => !i.value))?.remove();
+  if (rows.children.length >= 6) { box.textContent = 'Already at 6 locations. Remove one first.'; return; }
+  addLocRow({ name: hit.name, lat: hit.latitude, lon: hit.longitude });
+  box.textContent = '';
+  document.getElementById('city-q').value = '';
 }
 
 function saveLocations() {
