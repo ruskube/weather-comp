@@ -23,7 +23,7 @@
       --purple:  #c47af0;
       --orange:  #f0a04a;
       --text:    #e8edf2;
-      --muted:   #5a6a7a;
+      --muted:   #8494a6;
       --mono:    'DM Mono', monospace;
       --display: 'Bebas Neue', sans-serif;
       --body:    'DM Sans', sans-serif;
@@ -68,7 +68,7 @@
     }
     .nav-logo span { color: var(--text); opacity: 0.35; }
     .nav-link {
-      font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.15em;
+      font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.15em;
       text-transform: uppercase; color: var(--muted); padding: 20px 16px;
       text-decoration: none; border-bottom: 2px solid transparent;
       transition: color 0.2s, border-color 0.2s; cursor: pointer;
@@ -77,12 +77,12 @@
     .nav-link:hover { color: var(--text); }
     .nav-link.active { color: var(--accent); border-bottom-color: var(--accent); }
     .nav-right { margin-left: auto; display: flex; align-items: center; gap: 10px; padding: 10px 0; flex-wrap: wrap; }
-    #nav-updated { font-family: var(--mono); font-size: 0.62rem; color: var(--muted); }
+    #nav-updated { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); }
 
     /* ── buttons ───────────────────────────────────── */
     .btn {
       background: none; border: 1px solid var(--accent); color: var(--accent);
-      font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.12em;
+      font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.12em;
       text-transform: uppercase; padding: 6px 14px; cursor: pointer;
       border-radius: 2px; transition: background 0.2s, color 0.2s;
     }
@@ -98,13 +98,13 @@
     .sh { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; flex-wrap: wrap; }
     .sh-title { font-family: var(--display); font-size: 1.4rem; letter-spacing: 0.12em; }
     .sh-pill {
-      font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.18em;
+      font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.18em;
       text-transform: uppercase; padding: 3px 10px; border-radius: 100px;
       background: var(--panel); border: 1px solid var(--border); color: var(--muted);
     }
     .sh-right { margin-left: auto; display: flex; gap: 4px; }
     .tab {
-      font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.1em;
+      font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.1em;
       text-transform: uppercase; padding: 5px 12px; border-radius: 2px;
       border: 1px solid var(--border); color: var(--muted); cursor: pointer;
       background: none; transition: all 0.2s;
@@ -127,19 +127,19 @@
     .card.expanded { border-color: rgba(74,240,196,0.4); }
     @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
     .card-bar { position: absolute; top: 0; left: 0; right: 0; height: 2px; }
-    .card-city { font-family: var(--mono); font-size: 0.63rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
-    .card-time { font-family: var(--mono); font-size: 0.58rem; color: var(--muted); opacity: 0.7; margin-bottom: 8px; }
+    .card-city { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+    .card-time { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); opacity: 0.7; margin-bottom: 8px; }
     .card-icon { font-size: 1.4rem; margin-bottom: 6px; }
     .card-temp { font-family: var(--display); font-size: 3rem; line-height: 1; margin-bottom: 2px; }
     .card-unit { font-size: 1.3rem; opacity: 0.5; }
-    .card-hilow { font-family: var(--mono); font-size: 0.6rem; color: var(--muted); margin-bottom: 6px; }
-    .card-feels { font-family: var(--mono); font-size: 0.6rem; color: var(--muted); margin-bottom: 8px; }
+    .card-hilow { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); margin-bottom: 6px; }
+    .card-feels { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); margin-bottom: 8px; }
     .card-cond { font-size: 0.72rem; padding: 3px 8px; background: rgba(255,255,255,0.04); border-radius: 3px; display: inline-block; margin-bottom: 10px; }
     .card-badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
-    .badge { font-family: var(--mono); font-size: 0.58rem; padding: 2px 7px; border-radius: 2px; background: rgba(255,255,255,0.05); color: var(--muted); }
+    .badge { font-family: var(--mono); font-size: 0.7rem; padding: 2px 7px; border-radius: 2px; background: rgba(255,255,255,0.05); color: var(--muted); }
     .spark-wrap { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); display: none; }
     .card.expanded .spark-wrap { display: block; }
-    .spark-label { font-family: var(--mono); font-size: 0.55rem; color: var(--muted); letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 6px; }
+    .spark-label { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 6px; }
 
     /* ── chart panel ───────────────────────────────── */
     .chart-panel {
@@ -153,7 +153,7 @@
     .table-wrap { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; overflow: auto; margin-bottom: 48px; }
     table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 0.75rem; }
     thead tr { background: rgba(255,255,255,0.03); border-bottom: 1px solid var(--border); }
-    th { padding: 13px 18px; text-align: left; letter-spacing: 0.15em; text-transform: uppercase; font-size: 0.6rem; color: var(--muted); font-weight: 400; white-space: nowrap; }
+    th { padding: 13px 18px; text-align: left; letter-spacing: 0.15em; text-transform: uppercase; font-size: 0.7rem; color: var(--muted); font-weight: 400; white-space: nowrap; }
     td { padding: 13px 18px; border-bottom: 1px solid var(--border); white-space: nowrap; }
     tr:last-child td { border-bottom: none; }
     tr:hover td { background: rgba(255,255,255,0.02); }
@@ -177,7 +177,7 @@
       padding: 16px 20px 12px; border-bottom: 1px solid var(--border);
       display: flex; align-items: center; gap: 10px;
     }
-    .fc-city { font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); }
+    .fc-city { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); }
     .fc-name { font-family: var(--body); font-weight: 500; font-size: 0.9rem; }
     .fc-days { padding: 0; }
     .fc-day {
@@ -191,11 +191,11 @@
     .fc-day:last-child { border-bottom: none; }
     .fc-day:hover { background: rgba(255,255,255,0.02); }
     .fc-day.today { background: rgba(74,240,196,0.04); }
-    .fc-day-name { font-family: var(--mono); font-size: 0.68rem; color: var(--text); letter-spacing: 0.1em; }
+    .fc-day-name { font-family: var(--mono); font-size: 0.7rem; color: var(--text); letter-spacing: 0.1em; }
     .fc-day-name.dim { color: var(--muted); }
     .fc-day-icon { font-size: 1.1rem; text-align: center; }
-    .fc-day-cond { font-family: var(--mono); font-size: 0.6rem; color: var(--muted); }
-    .fc-day-precip { font-family: var(--mono); font-size: 0.62rem; color: var(--cold); text-align: right; }
+    .fc-day-cond { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); }
+    .fc-day-precip { font-family: var(--mono); font-size: 0.7rem; color: var(--cold); text-align: right; }
     .fc-day-temps { font-family: var(--mono); font-size: 0.72rem; text-align: right; white-space: nowrap; }
     .fc-hi { color: var(--hot); }
     .fc-lo { color: var(--cold); }
@@ -203,7 +203,7 @@
     /* ── hourly page ───────────────────────────────── */
     .city-picker { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 28px; }
     .city-btn {
-      font-family: var(--mono); font-size: 0.65rem; letter-spacing: 0.1em;
+      font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.1em;
       text-transform: uppercase; padding: 7px 16px; border-radius: 2px;
       border: 1px solid var(--border); color: var(--muted); cursor: pointer;
       background: none; transition: all 0.2s;
@@ -226,22 +226,22 @@
       padding: 14px 20px 12px; border-bottom: 1px solid var(--border);
       background: rgba(255,255,255,0.015);
     }
-    .wk-loc-tz { font-family: var(--mono); font-size: 0.6rem; color: var(--muted); }
+    .wk-loc-tz { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); }
     .wk-city { font-family: var(--body); font-weight: 500; font-size: 0.95rem; }
     .wk-days-row { display: grid; grid-template-columns: 1fr auto 1fr; }
     .wk-divider { width: 1px; background: var(--border); margin: 20px 0; }
     .wk-day-col { padding: 20px 24px; }
     .wk-day-name { font-family: var(--display); font-size: 1.6rem; letter-spacing: 0.1em; margin-bottom: 2px; }
-    .wk-day-date { font-family: var(--mono); font-size: 0.58rem; color: var(--muted); margin-bottom: 14px; }
+    .wk-day-date { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); margin-bottom: 14px; }
     .wk-day-icon { font-size: 2rem; margin-bottom: 8px; }
     .wk-day-temp { font-family: var(--display); font-size: 3rem; line-height: 1; margin-bottom: 4px; }
-    .wk-day-hilow { font-family: var(--mono); font-size: 0.6rem; color: var(--muted); margin-bottom: 6px; display: flex; gap: 10px; }
+    .wk-day-hilow { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); margin-bottom: 6px; display: flex; gap: 10px; }
     .wk-day-cond { font-family: var(--mono); font-size: 0.7rem; margin-bottom: 14px; }
     .wk-day-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
     .wk-stat { background: var(--panel2); border-radius: 4px; padding: 7px 10px; }
-    .wk-stat-label { font-family: var(--mono); font-size: 0.52rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+    .wk-stat-label { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
     .wk-stat-val { font-family: var(--mono); font-size: 0.78rem; color: var(--text); }
-    .wk-sunrise { font-family: var(--mono); font-size: 0.6rem; color: var(--muted); padding-top: 10px; border-top: 1px solid var(--border); }
+    .wk-sunrise { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); padding-top: 10px; border-top: 1px solid var(--border); }
 
     /* ── location modal ────────────────────────────── */
     .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100; display: none; align-items: center; justify-content: center; padding: 20px; }
@@ -256,7 +256,7 @@
     .loc-rm { background: none; border: 1px solid var(--border); color: var(--muted); cursor: pointer; border-radius: 3px; padding: 7px 10px; transition: all 0.2s; }
     .loc-rm:hover { border-color: var(--danger); color: var(--danger); }
     .modal-actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
-    .modal-note { font-family: var(--mono); font-size: 0.63rem; color: var(--muted); margin-top: 16px; line-height: 1.7; }
+    .modal-note { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); margin-top: 16px; line-height: 1.7; }
 
     /* ── utils ─────────────────────────────────────── */
     .skeleton { background: linear-gradient(90deg, var(--panel) 25%, rgba(255,255,255,0.04) 50%, var(--panel) 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; border-radius: 4px; }
@@ -420,14 +420,14 @@ const CHART_DEFAULTS = {
     legend: { display: false },
     tooltip: {
       backgroundColor: '#0e1318', borderColor: 'rgba(255,255,255,0.1)', borderWidth: 1,
-      titleColor: '#5a6a7a', bodyColor: '#e8edf2',
+      titleColor: '#8494a6', bodyColor: '#e8edf2',
       titleFont: { family: "'DM Mono', monospace", size: 11 },
       bodyFont: { family: "'DM Mono', monospace", size: 12 },
     }
   },
   scales: {
-    x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#5a6a7a', font: { family: "'DM Mono', monospace", size: 11 } }, border: { color: 'rgba(255,255,255,0.06)' } },
-    y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#5a6a7a', font: { family: "'DM Mono', monospace", size: 11 } }, border: { color: 'rgba(255,255,255,0.06)' } }
+    x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#8494a6', font: { family: "'DM Mono', monospace", size: 11 } }, border: { color: 'rgba(255,255,255,0.06)' } },
+    y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#8494a6', font: { family: "'DM Mono', monospace", size: 11 } }, border: { color: 'rgba(255,255,255,0.06)' } }
   }
 };
 
@@ -530,7 +530,7 @@ function pageHome() {
       <thead><tr>
         <th>Location</th><th>Local Time</th><th>Temp</th><th>Hi / Lo</th>
         <th>Feels Like</th><th>Condition</th><th>Humidity</th>
-        <th>Rain Chance</th><th>UV</th><th>Wind</th>
+        <th>Precip Chance</th><th>UV</th><th>Wind</th>
       </tr></thead>
       <tbody id="home-table"></tbody>
     </table></div>
@@ -635,7 +635,7 @@ function buildForecastChart24(locs) {
     },
     options: { ...CHART_DEFAULTS, maintainAspectRatio: false,
       plugins: { ...CHART_DEFAULTS.plugins,
-        legend: { display: true, labels: { color: '#5a6a7a', font: { family: "'DM Mono', monospace", size: 11 }, boxWidth: 12 } },
+        legend: { display: true, labels: { color: '#8494a6', font: { family: "'DM Mono', monospace", size: 11 }, boxWidth: 12 } },
         tooltip: { ...CHART_DEFAULTS.plugins.tooltip, callbacks: { label: c => ` ${c.dataset.label}: ${c.parsed.y.toFixed(1)}°F` } }
       },
       scales: { ...CHART_DEFAULTS.scales, y: { ...CHART_DEFAULTS.scales.y, ticks: { ...CHART_DEFAULTS.scales.y.ticks, callback: v => v+'°F' } }, x: { ...CHART_DEFAULTS.scales.x, ticks: { ...CHART_DEFAULTS.scales.x.ticks, maxTicksLimit: 12 } } }
@@ -738,7 +738,7 @@ function buildRangeChart(locs, dates, labels) {
     data: { labels, datasets },
     options: { ...CHART_DEFAULTS, maintainAspectRatio: false,
       plugins: { ...CHART_DEFAULTS.plugins,
-        legend: { display: true, labels: { color: '#5a6a7a', font: { family: "'DM Mono', monospace", size: 10 }, boxWidth: 12 } },
+        legend: { display: true, labels: { color: '#8494a6', font: { family: "'DM Mono', monospace", size: 10 }, boxWidth: 12 } },
         tooltip: { ...CHART_DEFAULTS.plugins.tooltip, mode: 'index', intersect: false, callbacks: { label: c => ` ${c.dataset.label}: ${c.parsed.y != null ? c.parsed.y.toFixed(0)+'°F' : '—'}` } }
       },
       scales: { ...CHART_DEFAULTS.scales, y: { ...CHART_DEFAULTS.scales.y, ticks: { ...CHART_DEFAULTS.scales.y.ticks, callback: v => v+'°F' } } }
@@ -770,7 +770,7 @@ function buildForecastCards(locs) {
           return `<div class="fc-day${isToday(d.date, loc.timezone)?' today':''}">
             <div>
               <div class="fc-day-name${dim}">${label}</div>
-              <div style="font-family:var(--mono);font-size:0.55rem;color:var(--muted)">${shortDate(d.date)}</div>
+              <div style="font-family:var(--mono);font-size:0.7rem;color:var(--muted)">${shortDate(d.date)}</div>
             </div>
             <div class="fc-day-icon">${wmoIcon(d.weather_code)}</div>
             <div class="fc-day-cond">${d.condition}</div>
@@ -855,7 +855,7 @@ function buildWeekendByLocation(locs, hasSat, hasSun) {
           <div class="wk-day-cond">${day.condition}</div>
           <div class="wk-day-stats">
             <div class="wk-stat"><div class="wk-stat-label">Feels</div><div class="wk-stat-val">${fmtF(day.feels_max)}</div></div>
-            <div class="wk-stat"><div class="wk-stat-label">Rain</div><div class="wk-stat-val">${day.precip_prob != null ? Math.round(day.precip_prob)+'%' : '—'}</div></div>
+            <div class="wk-stat"><div class="wk-stat-label">Precip</div><div class="wk-stat-val">${day.precip_prob != null ? Math.round(day.precip_prob)+'%' : '—'}</div></div>
             <div class="wk-stat"><div class="wk-stat-label">Wind</div><div class="wk-stat-val">${fmt(toMph(day.wind_max),' mph',0)}</div></div>
             <div class="wk-stat"><div class="wk-stat-label">UV</div><div class="wk-stat-val">${uvLabel(day.uv_max)}</div></div>
           </div>
@@ -898,7 +898,7 @@ function pageHourly() {
     <div class="city-picker" id="city-picker"></div>
 
     <div class="sh" style="margin-top:0">
-      <div class="sh-title" style="font-size:1.1rem">TEMPERATURE & RAIN PROBABILITY</div>
+      <div class="sh-title" style="font-size:1.1rem">TEMPERATURE & PRECIP PROBABILITY</div>
     </div>
     <div class="chart-panel">
       <canvas class="chart-canvas-lg" id="chartHourly"></canvas>
@@ -909,7 +909,7 @@ function pageHourly() {
       <table>
         <thead><tr>
           <th>Time</th><th>Condition</th><th>Temp</th><th>Feels Like</th>
-          <th>Rain %</th><th>Precip</th><th>Wind</th><th>UV</th>
+          <th>Precip %</th><th>Amount</th><th>Wind</th><th>UV</th>
         </tr></thead>
         <tbody id="hourly-table"></tbody>
       </table>
@@ -974,7 +974,7 @@ function buildHourlyChart(loc) {
           yAxisID: 'yTemp',
         },
         {
-          label: 'Rain Probability (%)',
+          label: 'Precip Probability (%)',
           data: hours.map(h => h.precip_prob),
           borderColor: PAL[3], backgroundColor: PAL[3]+'22',
           borderWidth: 1.5, pointRadius: 0, tension: 0.4, fill: true,
@@ -987,11 +987,11 @@ function buildHourlyChart(loc) {
       interaction: { mode: 'index', intersect: false },
       plugins: {
         ...CHART_DEFAULTS.plugins,
-        legend: { display: true, labels: { color: '#5a6a7a', font: { family: "'DM Mono', monospace", size: 11 }, boxWidth: 12 } },
+        legend: { display: true, labels: { color: '#8494a6', font: { family: "'DM Mono', monospace", size: 11 }, boxWidth: 12 } },
         tooltip: { ...CHART_DEFAULTS.plugins.tooltip, callbacks: {
           label: c => c.dataset.yAxisID === 'yTemp'
             ? ` Temp: ${c.parsed.y.toFixed(1)}°F`
-            : ` Rain: ${c.parsed.y != null ? c.parsed.y.toFixed(0)+'%' : '—'}`
+            : ` Precip: ${c.parsed.y != null ? c.parsed.y.toFixed(0)+'%' : '—'}`
         }}
       },
       scales: {
