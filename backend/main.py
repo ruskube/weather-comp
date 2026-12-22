@@ -8,7 +8,7 @@ import asyncio
 import json
 import logging
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 import httpx
@@ -100,6 +100,7 @@ async def fetch_weather(lat: float, lon: float) -> dict:
         ],
         "forecast_days": 7,
         "timezone": "auto",
+        "timeformat": "unixtime",
     }
     async with httpx.AsyncClient(timeout=15.0) as client:
         resp = await client.get(OPEN_METEO_URL, params=params)
@@ -144,8 +145,12 @@ def parse_location(loc: dict, result: dict) -> dict:
     daily_psum     = daily.get("precipitation_sum") or []
     daily_wind_max = daily.get("wind_speed_10m_max") or []
 
+    offset = result.get("utc_offset_seconds", 0)
+
     daily_list = []
-    for i, date in enumerate(dates):
+    for i, ts in enumerate(dates):
+        # ts is local midnight. Aim for midday so a DST change can't shift the date.
+        date = (datetime.fromtimestamp(ts + offset, timezone.utc) + timedelta(hours=12)).date().isoformat()
         wcode = daily_wcode[i] if i < len(daily_wcode) else 0
         daily_list.append({
             "date":        date,
@@ -213,10 +218,6 @@ def parse_location(loc: dict, result: dict) -> dict:
         # rich arrays for forecast / weekend / hourly pages
         "daily":                  daily_list,
         "hourly":                 hourly_list,
-        # legacy flat arrays kept for home-page spark charts
-        "hourly_temps":           h_temps[:24],
-        "hourly_precip_prob":     h_pprob[:24],
-        "hourly_times":           h_times[:24],
         "fetched_at":             datetime.now(timezone.utc).isoformat(),
     }
 

@@ -363,6 +363,23 @@ function localTime(tz, opts = { hour: '2-digit', minute: '2-digit', hour12: true
   catch { return '—'; }
 }
 
+// Times from the API are Unix seconds. tz undefined means the browser's zone.
+function clock(ts, tz) {
+  if (ts == null) return '—';
+  return new Date(ts * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: tz });
+}
+
+function todayIn(tz) {
+  // en-CA formats as YYYY-MM-DD
+  return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+
+// The current hour and the 23 after it
+function next24(loc) {
+  const now = Date.now() / 1000;
+  return (loc.hourly || []).filter(h => h.time + 3600 > now).slice(0, 24);
+}
+
 function dayName(dateStr, tz) {
   try {
     const d = new Date(dateStr + 'T12:00:00');
@@ -377,8 +394,8 @@ function shortDate(dateStr) {
   } catch { return dateStr; }
 }
 
-function isToday(dateStr) {
-  return dateStr === new Date().toISOString().slice(0, 10);
+function isToday(dateStr, tz) {
+  return dateStr === todayIn(tz);
 }
 
 function isWeekend(dateStr) {
@@ -500,7 +517,7 @@ function pageHome() {
       <div class="sh-pill">°F · Today</div>
       <div class="sh-right">
         <button class="tab active" id="tab-cur" onclick="switchHomeChart('current')">Current</button>
-        <button class="tab" id="tab-fcst" onclick="switchHomeChart('forecast')">24h Forecast</button>
+        <button class="tab" id="tab-fcst" onclick="switchHomeChart('forecast')">Next 24h</button>
       </div>
     </div>
     <div class="chart-panel">
@@ -561,13 +578,14 @@ function buildHomeCards(locs) {
 function toggleSpark(card, loc, i, color) {
   const was = card.classList.contains('expanded');
   card.classList.toggle('expanded');
-  if (!was && loc.hourly_temps?.length) {
+  const hours = next24(loc);
+  if (!was && hours.length) {
     const id = `spark-${i}`;
     destroyChart(id);
-    const labels = (loc.hourly_times || []).map(t => t.slice(11,16));
+    const labels = hours.map(h => clock(h.time, loc.timezone));
     makeChart(id, {
       type: 'line',
-      data: { labels, datasets: [{ data: loc.hourly_temps.map(toF), borderColor: color, borderWidth: 1.5, pointRadius: 0, fill: true, backgroundColor: color+'15', tension: 0.4 }] },
+      data: { labels, datasets: [{ data: hours.map(h => toF(h.temperature)), borderColor: color, borderWidth: 1.5, pointRadius: 0, fill: true, backgroundColor: color+'15', tension: 0.4 }] },
       options: { ...CHART_DEFAULTS, maintainAspectRatio: false,
         plugins: { ...CHART_DEFAULTS.plugins, tooltip: { ...CHART_DEFAULTS.plugins.tooltip, callbacks: { label: c => ` ${c.parsed.y.toFixed(1)}°F` } } },
         scales: {
@@ -600,14 +618,17 @@ function buildCurrentChart(locs) {
 }
 
 function buildForecastChart24(locs) {
-  const labels = (locs[0]?.hourly_times || []).map(t => t.slice(11,16));
+  const series = locs.map(loc => new Map(next24(loc).map(h => [h.time, toF(h.temperature)])));
+  const times  = [...new Set(series.flatMap(m => [...m.keys()]))].sort((a, b) => a - b);
+  const labels = times.map(t => clock(t));
   makeChart('chartForecast', {
     type: 'line',
     data: {
       labels,
       datasets: locs.map((loc, i) => ({
         label: loc.name,
-        data: (loc.hourly_temps || []).map(toF),
+        data: times.map(t => series[i].get(t) ?? null),
+        spanGaps: true,
         borderColor: PAL[i%PAL.length], backgroundColor: 'transparent',
         borderWidth: 2, pointRadius: 0, tension: 0.4,
       }))
@@ -669,12 +690,9 @@ function pageForecast() {
   const app = document.getElementById('app');
   const locs = state.locs;
 
-  // build temp range chart data across all locs for day labels
-  const firstLoc = locs[0];
-  const dayLabels = (firstLoc?.daily || []).map(d => {
-    const dn = dayName(d.date);
-    return isToday(d.date) ? 'Today' : dn;
-  });
+  // every date any city has, so cities are matched by date
+  const dates = [...new Set(locs.flatMap(l => (l.daily || []).map(d => d.date)))].sort();
+  const dayLabels = dates.map(d => `${dayName(d).slice(0,3)} ${shortDate(d)}`);
 
   app.innerHTML = `
     <div class="sh">
@@ -683,8 +701,8 @@ function pageForecast() {
     </div>
 
     <div class="sh" style="margin-top:0">
-      <div class="sh-title" style="font-size:1.1rem">AVERAGE TEMPERATURE</div>
-      <div class="sh-pill">Daily average across all cities</div>
+      <div class="sh-title" style="font-size:1.1rem">DAILY MIDPOINT TEMPERATURE</div>
+      <div class="sh-pill">(High + Low) / 2 for each city</div>
     </div>
     <div class="chart-panel">
       <canvas class="chart-canvas-lg" id="chartRange"></canvas>
@@ -694,18 +712,17 @@ function pageForecast() {
     <div class="forecast-grid" id="forecast-grid"></div>
   `;
 
-  buildRangeChart(locs, dayLabels);
+  buildRangeChart(locs, dates, dayLabels);
   buildForecastCards(locs);
 }
 
-function buildRangeChart(locs, dayLabels) {
-  // Use the shortest daily array length to guarantee all datasets align
-  const minDays = Math.min(...locs.map(l => (l.daily||[]).length));
-  const labels  = dayLabels.slice(0, minDays);
+function buildRangeChart(locs, dates, labels) {
   const datasets = locs.map((loc, i) => {
     const color = PAL[i%PAL.length];
-    const avgs  = (loc.daily||[]).slice(0, minDays).map(d => {
-      const hi = toF(d.temp_max), lo = toF(d.temp_min);
+    const byDate = new Map((loc.daily || []).map(d => [d.date, d]));
+    const avgs = dates.map(date => {
+      const d = byDate.get(date);
+      const hi = toF(d?.temp_max), lo = toF(d?.temp_min);
       return (hi != null && lo != null) ? (hi + lo) / 2 : null;
     });
     return {
@@ -748,9 +765,9 @@ function buildForecastCards(locs) {
       </div>
       <div class="fc-days">
         ${days.map((d,di) => {
-          const label = isToday(d.date) ? 'Today' : dayName(d.date);
-          const dim   = !isToday(d.date) && di > 0 ? ' dim' : '';
-          return `<div class="fc-day${isToday(d.date)?' today':''}">
+          const label = isToday(d.date, loc.timezone) ? 'Today' : dayName(d.date);
+          const dim   = !isToday(d.date, loc.timezone) && di > 0 ? ' dim' : '';
+          return `<div class="fc-day${isToday(d.date, loc.timezone)?' today':''}">
             <div>
               <div class="fc-day-name${dim}">${label}</div>
               <div style="font-family:var(--mono);font-size:0.55rem;color:var(--muted)">${shortDate(d.date)}</div>
@@ -823,8 +840,8 @@ function buildWeekendByLocation(locs, hasSat, hasSun) {
 
     const dayHtml = (day, accentColor) => {
       if (!day) return '';
-      const sunriseTime = day.sunrise ? day.sunrise.slice(11,16) : '—';
-      const sunsetTime  = day.sunset  ? day.sunset.slice(11,16)  : '—';
+      const sunriseTime = clock(day.sunrise, loc.timezone);
+      const sunsetTime  = clock(day.sunset, loc.timezone);
       return `
         <div class="wk-day-col">
           <div class="wk-day-name" style="color:${accentColor}">${dayName(day.date)}</div>
@@ -924,53 +941,24 @@ function renderHourly(loc) {
   buildHourlyTable(loc);
 }
 
-// Convert a naive datetime string (as returned by Open-Meteo in loc's TZ)
-// to a Date object by treating it as the given IANA timezone.
-function locTimeToDate(naiveStr, ianaTimezone) {
-  // "2025-05-23T14:00" — interpret in the location's timezone
-  const [datePart, timePart] = naiveStr.split('T');
-  const [y, mo, d] = datePart.split('-').map(Number);
-  const [h, m] = (timePart || '00:00').split(':').map(Number);
-  // Use Intl to find the UTC offset at that moment for that timezone
-  const approxUtc = Date.UTC(y, mo - 1, d, h, m);
-  const locStr = new Date(approxUtc).toLocaleString('en-US', { timeZone: ianaTimezone, hour12: false,
-    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-  // locStr is in loc TZ; we need to reconstruct with the right offset
-  // Simpler: use the offset between what we passed and what loc shows
-  const ref = new Date(approxUtc);
-  const locHour = parseInt(new Date(approxUtc).toLocaleString('en-US', { timeZone: ianaTimezone, hour: '2-digit', hour12: false }));
-  const utcHour = ref.getUTCHours();
-  const offsetH = h - locHour; // hours we need to shift
-  return new Date(Date.UTC(y, mo - 1, d, h + offsetH, m));
+// Hourly rows are shown in the browser's time zone
+function fmtHourBrowser(ts) { return clock(ts); }
+function fmtDateBrowser(ts) {
+  return new Date(ts * 1000).toLocaleDateString([], { month: 'numeric', day: 'numeric' });
 }
-
-function fmtHourBrowser(naiveStr, ianaTimezone) {
-  const dt = locTimeToDate(naiveStr, ianaTimezone);
-  return dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+function isNewDayBrowser(ts) {
+  return new Date(ts * 1000).getHours() === 0;
 }
-function fmtDateBrowser(naiveStr, ianaTimezone) {
-  const dt = locTimeToDate(naiveStr, ianaTimezone);
-  return dt.toLocaleDateString([], { month: 'numeric', day: 'numeric' });
-}
-function isNewDayBrowser(naiveStr, ianaTimezone) {
-  const dt = locTimeToDate(naiveStr, ianaTimezone);
-  return dt.getHours() === 0 && dt.getMinutes() === 0;
-}
-function isNowHourBrowser(naiveStr, ianaTimezone) {
-  const dt  = locTimeToDate(naiveStr, ianaTimezone);
-  const now = new Date();
-  return dt.getFullYear() === now.getFullYear()
-      && dt.getMonth()    === now.getMonth()
-      && dt.getDate()     === now.getDate()
-      && dt.getHours()    === now.getHours();
+function isNowHourBrowser(ts) {
+  const now = Date.now() / 1000;
+  return now >= ts && now < ts + 3600;
 }
 
 function buildHourlyChart(loc) {
   const hours  = loc.hourly || [];
-  const tz     = loc.timezone || 'UTC';
   const labels = hours.map(h => {
-    if (isNewDayBrowser(h.time, tz)) return fmtDateBrowser(h.time, tz);
-    return fmtHourBrowser(h.time, tz);
+    if (isNewDayBrowser(h.time)) return fmtDateBrowser(h.time);
+    return fmtHourBrowser(h.time);
   });
 
   makeChart('chartHourly', {
@@ -1018,7 +1006,6 @@ function buildHourlyChart(loc) {
 function buildHourlyTable(loc) {
   const tbody = document.getElementById('hourly-table');
   if (!tbody) return;
-  const tz    = loc.timezone || 'UTC';
   const hours = loc.hourly || [];
 
   // Update pill to show browser TZ
@@ -1029,10 +1016,10 @@ function buildHourlyTable(loc) {
   }
 
   tbody.innerHTML = hours.map(h => {
-    const isNow    = isNowHourBrowser(h.time, tz);
-    const isNewDay = isNewDayBrowser(h.time, tz);
-    const timeDisp = fmtHourBrowser(h.time, tz);
-    const dateDisp = fmtDateBrowser(h.time, tz);
+    const isNow    = isNowHourBrowser(h.time);
+    const isNewDay = isNewDayBrowser(h.time);
+    const timeDisp = fmtHourBrowser(h.time);
+    const dateDisp = fmtDateBrowser(h.time);
     const timeStr  = isNewDay
       ? `<strong>${dateDisp}</strong> ${timeDisp}`
       : timeDisp;
